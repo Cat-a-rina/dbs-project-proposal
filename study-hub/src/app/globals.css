@@ -1,13 +1,80 @@
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
+/* Tailwind utility classes are available project-wide from here on (new
+   components only -- see README "Tech stack" for why existing classes
+   below aren't being migrated). Imported first per Tailwind's own setup
+   docs; everything below is untouched hand-written CSS, not generated
+   by or dependent on Tailwind. */
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+@custom-variant dark (&:is(.dark *));
+
+/* ============================================================
+   Study-Hub design system — "Mint + Sky Blue" (option 3)
+   Source: projectv1/neobrutalism-soft-variants.html (#s3)
+   and index.html's "Mini design system" panel.
+   ============================================================ */
+:root {
+  --bg: #f0f6fb;
+  --panel: #ffffff;
+  --ink: #2e2140;
+  --muted: #8d7fa0;
+  --accent: #c9f7d8;
+  --accent2: #a8d8ff;
+  --border-color: #2e2140;
+  --border-width: 2px;
+  --shadow-color: #6fa8d6;
+  --shadow-offset: 5px;
+  --radius: 10px;
+  --font: "Segoe UI", Arial, Helvetica, sans-serif;
+
+  /* spacing scale -- use only these values for margin/padding/gap */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 14px;
+  --space-4: 18px;
+  --space-5: 24px;
+
+  /* Everything below this point is from `shadcn init` -- its own theme
+     tokens, for components added via the shadcn CLI, not this project's
+     own design system above. `shadcn init` originally overwrote --muted,
+     --accent, --radius, --background and --foreground (all names this
+     project's own tokens, above, already used for something else) with
+     its own defaults; those five are restored to their original values
+     here on purpose -- everything else shadcn added is additive and
+     doesn't collide with anything. --background/--foreground keep their
+     original mapping onto this project's own --bg/--ink rather than
+     shadcn's black-on-white default, since next/font and Next's default
+     metadata theme-color both read these two specifically. */
+  --background: var(--bg);
+  --foreground: var(--ink);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.145 0 0);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.145 0 0);
+  --primary: oklch(0.205 0 0);
+  --primary-foreground: oklch(0.985 0 0);
+  --secondary: oklch(0.97 0 0);
+  --secondary-foreground: oklch(0.205 0 0);
+  --muted-foreground: oklch(0.556 0 0);
+  --accent-foreground: oklch(0.205 0 0);
+  --destructive: oklch(0.577 0.245 27.325);
+  --border: oklch(0.922 0 0);
+  --input: oklch(0.922 0 0);
+  --ring: oklch(0.708 0 0);
+  --chart-1: oklch(0.87 0 0);
+  --chart-2: oklch(0.556 0 0);
+  --chart-3: oklch(0.439 0 0);
+  --chart-4: oklch(0.371 0 0);
+  --chart-5: oklch(0.269 0 0);
+  --sidebar: oklch(0.985 0 0);
+  --sidebar-foreground: oklch(0.145 0 0);
+  --sidebar-primary: oklch(0.205 0 0);
+  --sidebar-primary-foreground: oklch(0.985 0 0);
+  --sidebar-accent: oklch(0.97 0 0);
+  --sidebar-accent-foreground: oklch(0.205 0 0);
+  --sidebar-border: oklch(0.922 0 0);
+  --sidebar-ring: oklch(0.708 0 0);
 }
 
 html {
@@ -24,11 +91,72 @@ body {
   min-height: 100%;
   display: flex;
   flex-direction: column;
-  color: var(--foreground);
-  background: var(--background);
-  font-family: Arial, Helvetica, sans-serif;
+  color: var(--ink);
+  /* No opaque fill here -- .wave-bg (fixed, behind everything) is what
+     actually paints the background now, so it can show through. */
+  background: transparent;
+  font-family: var(--font);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+}
+
+/* ============================================================
+   Animated wave background -- sits fixed behind the whole app (every
+   page, via layout.tsx) so the floating "window" reads as a card
+   sitting on top of it rather than just another block on a flat page.
+   Two sine-wave layers drifting in opposite directions at different,
+   slow speeds reads as calm water, not a loud animated banner.
+   ============================================================ */
+.wave-bg {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  background: linear-gradient(180deg, #eef6fc 0%, #dcebf8 55%, #cfe6f6 100%);
+}
+
+.wave-bg .wave {
+  position: absolute;
+  bottom: -10px;
+  left: 0;
+  width: 200%;
+  height: 42vh;
+  min-height: 220px;
+}
+
+.wave-bg .wave-back {
+  /* Darker of the two blues -- sits further back, same logic as real
+     water: the deeper/farther layer reads darker, the near one lighter. */
+  fill: var(--shadow-color);
+  opacity: 0.35;
+  animation: wave-drift 42s linear infinite;
+}
+
+.wave-bg .wave-front {
+  /* --accent2 barely showed up against the background gradient, which is
+     already in the same light-blue family -- white reads as foam/
+     highlight against it instead of nearly vanishing. */
+  fill: var(--panel);
+  opacity: 0.5;
+  animation: wave-drift 28s linear infinite reverse;
+}
+
+/* Each path is the same shape drawn twice side by side in one SVG
+   (2400 wide, two 1200-wide repeats) -- translating exactly -50% loops
+   back to an identical frame with no visible seam. */
+@keyframes wave-drift {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wave-bg .wave {
+    animation: none;
+  }
 }
 
 * {
@@ -42,8 +170,757 @@ a {
   text-decoration: none;
 }
 
-@media (prefers-color-scheme: dark) {
+button,
+input {
+  font-family: inherit;
+}
+
+/* ============================================================
+   Layout helpers
+   ============================================================ */
+/* The centering container -- width-constrained, not height- or
+   position-constrained, so it grows/shrinks with the viewport the same
+   way it already did before the window-chrome wrapper existed. Widened
+   from the original 640px to make room for .side-windows (separate
+   floating pop-up windows, present on every tab once joined) sitting
+   beside the main window, not just for the main window alone. A row, not
+   a column, now that there can be two things side by side;
+   justify-content: center keeps the main window centered the same as
+   before when .side-windows isn't rendered (before joining), and
+   flex-wrap lets .side-windows drop below instead of squeezing both
+   columns illegibly on a narrow viewport. */
+.page-shell {
+  max-width: 900px;
+  width: 100%;
+  margin: var(--space-5) auto;
+  padding: 0 var(--space-3) var(--space-5);
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: flex-start;
+  gap: var(--space-4);
+}
+
+/* The tab-bar + window-chrome stack -- was .page-shell's own direct
+   content before .side-windows existed; still needs its own
+   flex-direction: column and the "no gap" behavior (.tab-bar needs to
+   sit flush against .window-chrome's top edge, not a fixed distance
+   above it), just one level deeper now. */
+.main-window-col {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 600px;
+  max-width: 640px;
+  min-width: 280px;
+}
+
+/* The new floating pop-up windows (Notifications, Your Timeline) that
+   sit beside .main-window-col on the Profile tab -- plain .panel cards,
+   not another .window-chrome (one fake-browser-window titlebar per page
+   is plenty). */
+.side-windows {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  flex: 1 1 220px;
+  max-width: 260px;
+  min-width: 220px;
+}
+
+/* The "floating mini window" card (index.html's /design-system mockup)
+   wrapping the whole app -- titlebar on top, actual content below. Sized
+   purely by .page-shell's width, so it's still the thing that "adjusts
+   as the screen width adjusts," not something separately breakpointed.
+   */
+.window-chrome {
+  background: var(--bg);
+  border: var(--border-width) solid var(--border-color);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-offset) var(--shadow-offset) 0 0 var(--shadow-color);
+  overflow: hidden;
+}
+
+/* See the has-tabs comment in page.tsx -- a flat top here is what makes
+   the active tab's straight bottom-left/right edges land cleanly instead
+   of colliding with a corner that's already curving away. */
+.window-chrome.has-tabs {
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+}
+
+.window-titlebar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  background: var(--panel);
+  border-bottom: var(--border-width) solid var(--border-color);
+}
+
+.window-dot {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  display: inline-block;
+}
+
+.window-dot-red {
+  background: #ff5f57;
+}
+
+.window-dot-yellow {
+  background: #febc2e;
+}
+
+.window-dot-green {
+  background: #28c840;
+}
+
+.window-path {
+  margin-left: var(--space-2);
+  font-family: "Courier New", monospace;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--muted);
+}
+
+.window-body {
+  padding: var(--space-4);
+}
+
+.panel {
+  background: var(--panel);
+  border: var(--border-width) solid var(--border-color);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-offset) var(--shadow-offset) 0 0 var(--shadow-color);
+  padding: var(--space-4);
+  margin-bottom: var(--space-4);
+}
+
+.topbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.brand {
+  font-weight: 900;
+  font-size: 1.2rem;
+  letter-spacing: 0.02em;
+}
+
+.section-heading {
+  font-size: 0.95rem;
+  font-weight: 800;
+  margin: var(--space-5) 0 var(--space-2);
+}
+
+/* ============================================================
+   Type roles (see mockup's "② Type roles" block)
+   ============================================================ */
+.type-display {
+  font-size: 1.5rem;
+  font-weight: 800;
+  color: var(--ink);
+}
+
+.type-heading {
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.type-body {
+  font-size: 0.88rem;
+  color: var(--ink);
+}
+
+.type-label {
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: #2f8f4e;
+}
+
+.type-muted {
+  color: var(--muted);
+}
+
+/* ============================================================
+   Buttons -- primary / secondary, all six interactive states
+   ============================================================ */
+.btn-primary,
+.btn-secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  font-family: inherit;
+  font-weight: 800;
+  font-size: 0.85rem;
+  text-transform: uppercase;
+  border: var(--border-width) solid var(--border-color);
+  border-radius: var(--radius);
+  padding: var(--space-2) var(--space-4);
+  box-shadow: 4px 4px 0 0 var(--shadow-color);
+  cursor: pointer;
+  color: var(--ink);
+  transition: transform 0.08s ease, box-shadow 0.08s ease, background-color 0.12s ease, filter 0.12s ease;
+}
+
+.btn-primary {
+  background: var(--accent);
+}
+
+.btn-secondary {
+  background: var(--panel);
+}
+
+.btn-primary:hover:not(:disabled),
+.btn-secondary:hover:not(:disabled) {
+  filter: brightness(0.96);
+}
+
+.btn-primary:focus-visible,
+.btn-secondary:focus-visible {
+  outline: 3px solid var(--shadow-color);
+  outline-offset: 2px;
+}
+
+.btn-primary:active:not(:disabled),
+.btn-secondary:active:not(:disabled) {
+  transform: translate(4px, 4px);
+  box-shadow: 0 0 0 0 var(--shadow-color);
+}
+
+.btn-primary.is-selected,
+.btn-secondary.is-selected {
+  background: var(--accent2);
+}
+
+.btn-primary:disabled,
+.btn-secondary:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.btn-small {
+  font-size: 0.7rem;
+  padding: var(--space-1) var(--space-2);
+  box-shadow: 3px 3px 0 0 var(--shadow-color);
+}
+
+.btn-small:active:not(:disabled) {
+  transform: translate(3px, 3px);
+  box-shadow: 0 0 0 0 var(--shadow-color);
+}
+
+/* ============================================================
+   Text input with clear ("x") button
+   ============================================================ */
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin-bottom: var(--space-2);
+}
+
+.input-wrap {
+  position: relative;
+  flex: 1;
+}
+
+.text-input {
+  font-family: inherit;
+  font-size: 0.9rem;
+  border: var(--border-width) solid var(--border-color);
+  border-radius: var(--radius);
+  padding: var(--space-2) var(--space-3);
+  width: 100%;
+  background: var(--panel);
+  color: var(--ink);
+}
+
+.text-input.has-clear {
+  padding-right: 30px;
+}
+
+.text-input:focus-visible {
+  outline: 3px solid var(--shadow-color);
+  outline-offset: 2px;
+}
+
+.input-clear {
+  position: absolute;
+  right: var(--space-1);
+  top: 50%;
+  transform: translateY(-50%);
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  font-size: 0.95rem;
+  line-height: 1;
+  padding: var(--space-1);
+  color: var(--muted);
+}
+
+.input-clear:hover {
+  color: var(--ink);
+}
+
+.input-clear:focus-visible {
+  outline: 2px solid var(--shadow-color);
+  outline-offset: 1px;
+  border-radius: 4px;
+}
+
+.add-friend-row {
+  display: flex;
+  gap: var(--space-2);
+  margin-bottom: var(--space-2);
+  align-items: flex-start;
+}
+
+/* ============================================================
+   Toggle
+   ============================================================ */
+.toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: 0.8rem;
+  font-weight: 700;
+  cursor: pointer;
+  user-select: none;
+}
+
+.toggle input[type="checkbox"] {
+  appearance: none;
+  -webkit-appearance: none;
+  position: relative;
+  width: 36px;
+  height: 20px;
+  border: var(--border-width) solid var(--border-color);
+  border-radius: 999px;
+  background: var(--panel);
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color 0.12s ease;
+}
+
+.toggle input[type="checkbox"]::after {
+  content: "";
+  position: absolute;
+  top: 1px;
+  left: 1px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--ink);
+  transition: transform 0.12s ease;
+}
+
+.toggle input[type="checkbox"]:checked {
+  background: var(--accent2);
+}
+
+.toggle input[type="checkbox"]:checked::after {
+  transform: translateX(16px);
+}
+
+.toggle input[type="checkbox"]:focus-visible {
+  outline: 3px solid var(--shadow-color);
+  outline-offset: 2px;
+}
+
+/* ============================================================
+   Chip + badge
+   ============================================================ */
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  border: var(--border-width) solid var(--border-color);
+  border-radius: 999px;
+  padding: var(--space-1) var(--space-3);
+  font-size: 0.78rem;
+  font-weight: 700;
+  background: var(--panel);
+}
+
+.chip-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #2f8f4e;
+  display: inline-block;
+  flex-shrink: 0;
+}
+
+.badge {
+  display: inline-block;
+  background: var(--ink);
+  color: #fff;
+  font-size: 0.65rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  border-radius: 999px;
+  padding: 3px 9px;
+}
+
+/* ============================================================
+   Flip card -- the core live-status mechanic.
+   The flip is driven purely by the `.is-flipped` class, which the
+   component sets from presence data (never from hover/click).
+   ============================================================ */
+.card-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: var(--space-3);
+  list-style: none;
+}
+
+.flip-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.flip-card-scene {
+  perspective: 800px;
+  height: 110px;
+}
+
+.flip-inner {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  transition: transform 0.5s;
+  transform-style: preserve-3d;
+}
+
+.flip-inner.is-flipped {
+  transform: rotateY(180deg);
+}
+
+/* Per-card grayscale toggle: desaturates only the card it's applied to. */
+.flip-inner.is-grayscale {
+  filter: grayscale(1);
+}
+
+.flip-face {
+  position: absolute;
+  inset: 0;
+  border: var(--border-width) solid var(--border-color);
+  border-radius: var(--radius);
+  backface-visibility: hidden;
+  box-shadow: 4px 4px 0 0 var(--shadow-color);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  text-align: center;
+  padding: var(--space-2);
+  gap: 2px;
+}
+
+.flip-face-back {
+  background: repeating-linear-gradient(45deg, #111, #111 6px, #333 6px, #333 12px);
+  color: #fff;
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+}
+
+.flip-face-front {
+  background: var(--panel);
+  transform: rotateY(180deg);
+}
+
+.flip-face-front.is-live {
+  border-color: #28c76f;
+  box-shadow: 4px 4px 0 0 #1f9d57;
+}
+
+/* Typography inside the card front reuses the type-role classes above
+   (type-heading / type-body / type-label) rather than one-off sizes. */
+.flip-face-front .type-heading {
+  font-size: 0.9rem;
+}
+
+.flip-face-front .type-body {
+  font-size: 0.72rem;
+  opacity: 0.8;
+}
+
+.flip-live-tag {
+  margin-top: 2px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: #1f9d57;
+}
+
+.status-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #28c76f;
+  display: inline-block;
+  flex-shrink: 0;
+}
+
+/* Live but hasn't confirmed a check-in within their own window -- reuses the
+   existing error red rather than inventing a new color, matching the
+   accessibility note that status needs to read without relying on hue alone
+   (the label text already changes to "NO RESPONSE", not just the dot). */
+.flip-live-tag.is-late {
+  color: #c0392b;
+}
+.flip-live-tag.is-late .status-dot {
+  background: #c0392b;
+}
+
+.card-remove-btn {
+  align-self: center;
+}
+
+/* ============================================================
+   UI states -- empty / connecting / error / success
+   ============================================================ */
+.state-box {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  border: var(--border-width) solid var(--border-color);
+  border-radius: var(--radius);
+  padding: var(--space-2) var(--space-3);
+  font-size: 0.8rem;
+  background: var(--panel);
+  margin-top: var(--space-2);
+}
+
+.state-box.state-empty {
+  color: var(--muted);
+}
+
+.state-box.state-connecting {
+  color: var(--ink);
+}
+
+.state-box.state-error {
+  border-color: #c0392b;
+  color: #c0392b;
+}
+
+.state-box.state-success {
+  border-color: #2f8f4e;
+  color: #2f8f4e;
+}
+
+.state-icon {
+  font-size: 1rem;
+  line-height: 1;
+}
+
+.spin {
+  display: inline-block;
+  animation: spin 1.2s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* ============================================================
+   Tab bar -- Session / Friends / Profile. Each tab is its own simple
+   rounded-top-corner rectangle (no gradient "flare" trick -- that
+   produced the double-bubble look at each corner), all pulled down by
+   exactly the border width so every tab's own border overlaps
+   .window-chrome's top border by that amount, rather than sitting flush
+   against it with zero overlap -- without that overlap, two adjacent
+   border-width lines (the tab's own bottom border + the window's top
+   border) stack into a visibly thicker seam, and skipping it only on
+   the active tab (which has no bottom border to begin with) left it a
+   couple pixels lower than its neighbors. An inactive tab keeps its own
+   bottom border (its fill color differs from the window's, so that seam
+   still needs a visible line) and its shadow for depth; the ACTIVE tab
+   instead has no bottom border and no shadow of its own -- its left
+   edge lines up exactly with .window-chrome's own left edge (both are
+   full-width children of .page-shell, so there's no extra inset to
+   misalign them).
+   ============================================================ */
+.tab-bar {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-2);
+}
+
+.tab-bar-btn {
+  flex: 1;
+  background: #d8e7f4;
+  border: var(--border-width) solid var(--border-color);
+  border-radius: var(--radius) var(--radius) 0 0;
+  box-shadow: var(--shadow-offset) var(--shadow-offset) 0 0 var(--shadow-color);
+  font-family: inherit;
+  font-weight: 800;
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: var(--muted);
+  padding: var(--space-2);
+  cursor: pointer;
+  margin-bottom: calc(-1 * var(--border-width));
+}
+
+.tab-bar-btn.is-active {
+  color: var(--ink);
+  background: var(--panel);
+  border-bottom: none;
+  box-shadow: none;
+  position: relative;
+  z-index: 1;
+}
+
+/* ============================================================
+   Arena -- step 1 of the MVP (README §4 "Arena"): just the room's
+   footprint, empty. A fixed aspect ratio rather than a height that grows
+   with content, since nothing ever makes this box taller -- avatars will
+   be positioned inside it (step 1 proper), not stacked below each other.
+   ============================================================ */
+.arena-room {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  background: var(--bg);
+  border: var(--border-width) solid var(--border-color);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-offset) var(--shadow-offset) 0 0 var(--shadow-color);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  /* Step 3: the room is click-to-move now -- signals that before the
+     first click, not just once an avatar is already visible in it. */
+  cursor: pointer;
+}
+
+/* A launched avatar's trailing flame (AvatarLaunchFlame, page.tsx) --
+   only the flicker, not the positioning: the element's own position/
+   rotation is a static inline style, kept on a separate parent so this
+   animation (which also touches `transform`) can't override it. A
+   currently-running CSS animation's keyframe values win over an inline
+   style on the SAME element/property, which is exactly the conflict
+   splitting these two transforms across two elements avoids. */
+@keyframes avatar-flame-flicker {
+  from {
+    transform: scale(0.85) rotate(-4deg);
+  }
+  to {
+    transform: scale(1.1) rotate(4deg);
+  }
+}
+
+.avatar-launch-flame {
+  animation: avatar-flame-flicker 0.18s ease-in-out infinite alternate;
+  transform-origin: center top;
+}
+
+@theme inline {
+  /* shadcn init originally pointed --font-sans at the Geist font variable
+     it added to layout.tsx (self-referential and broken now that that's
+     been reverted); points at this project's own --font ("Segoe UI",
+     system sans) instead, so Tailwind's font-sans utility and the
+     `html { @apply font-sans }` rule below resolve to something real. */
+  --font-heading: var(--font);
+  --font-sans: var(--font);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar: var(--sidebar);
+  --color-chart-5: var(--chart-5);
+  --color-chart-4: var(--chart-4);
+  --color-chart-3: var(--chart-3);
+  --color-chart-2: var(--chart-2);
+  --color-chart-1: var(--chart-1);
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  --color-foreground: var(--foreground);
+  --color-background: var(--background);
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
+}
+
+.dark {
+  --background: oklch(0.145 0 0);
+  --foreground: oklch(0.985 0 0);
+  --card: oklch(0.205 0 0);
+  --card-foreground: oklch(0.985 0 0);
+  --popover: oklch(0.205 0 0);
+  --popover-foreground: oklch(0.985 0 0);
+  --primary: oklch(0.922 0 0);
+  --primary-foreground: oklch(0.205 0 0);
+  --secondary: oklch(0.269 0 0);
+  --secondary-foreground: oklch(0.985 0 0);
+  --muted: oklch(0.269 0 0);
+  --muted-foreground: oklch(0.708 0 0);
+  --accent: oklch(0.269 0 0);
+  --accent-foreground: oklch(0.985 0 0);
+  --destructive: oklch(0.704 0.191 22.216);
+  --border: oklch(1 0 0 / 10%);
+  --input: oklch(1 0 0 / 15%);
+  --ring: oklch(0.556 0 0);
+  --chart-1: oklch(0.87 0 0);
+  --chart-2: oklch(0.556 0 0);
+  --chart-3: oklch(0.439 0 0);
+  --chart-4: oklch(0.371 0 0);
+  --chart-5: oklch(0.269 0 0);
+  --sidebar: oklch(0.205 0 0);
+  --sidebar-foreground: oklch(0.985 0 0);
+  --sidebar-primary: oklch(0.488 0.243 264.376);
+  --sidebar-primary-foreground: oklch(0.985 0 0);
+  --sidebar-accent: oklch(0.269 0 0);
+  --sidebar-accent-foreground: oklch(0.985 0 0);
+  --sidebar-border: oklch(1 0 0 / 10%);
+  --sidebar-ring: oklch(0.556 0 0);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background text-foreground;
+  }
   html {
-    color-scheme: dark;
+    @apply font-sans;
   }
 }
