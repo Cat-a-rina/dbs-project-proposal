@@ -39,9 +39,17 @@ function pickCurrentMeta(metas: Presence[] | undefined): Presence | undefined {
 // session's "Started 4 min ago") -- passed as "" at the Session tab's own
 // two live figures, where there's no timer running to be "ago" relative
 // to, just a plain elapsed count.
-function timeAgo(iso: string | null, suffix: string = " ago"): string {
+//
+// nowMs defaults to a bare Date.now() for the one caller that genuinely
+// has no server timestamp to reconcile against (the guest session, which
+// is entirely client-local on both sides of the subtraction) -- every
+// other caller passes StudyHubApp's own correctedNow() instead, since
+// `iso` there is a SERVER-set timestamp and a plain Date.now() would be
+// comparing it against whatever this one device's own clock happens to
+// read.
+function timeAgo(iso: string | null, suffix: string = " ago", nowMs: number = Date.now()): string {
   if (!iso) return "just now";
-  const mins = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 60000));
+  const mins = Math.max(0, Math.round((nowMs - new Date(iso).getTime()) / 60000));
   return mins === 0 ? "just now" : `${mins} min${suffix}`;
 }
 
@@ -169,10 +177,12 @@ function colorsForTasks(tasks: { topic: string }[]): Map<string, string> {
 }
 
 // Just a display, per the v2 scope decision: no auto-stop, no notification
-// when it hits zero -- purely informational.
-function timeLeft(iso: string | null, durationMinutes: number | null): string | null {
+// when it hits zero -- purely informational. nowMs: same reasoning as
+// timeAgo's own comment -- defaults to a bare Date.now(), but every real
+// caller passes correctedNow() since `iso` is always a server timestamp.
+function timeLeft(iso: string | null, durationMinutes: number | null, nowMs: number = Date.now()): string | null {
   if (!iso || !durationMinutes) return null;
-  const elapsedMs = Date.now() - new Date(iso).getTime();
+  const elapsedMs = nowMs - new Date(iso).getTime();
   const remaining = Math.max(0, Math.round(durationMinutes - elapsedMs / 60000));
   return remaining === 0 ? "time's up" : `${remaining} min left`;
 }
@@ -212,6 +222,7 @@ function FriendCard({
   durationMinutes,
   late,
   lastCheckinAt,
+  nowMs,
   longestStreak,
   avatarShape,
   avatarColor,
@@ -235,6 +246,12 @@ function FriendCard({
   // the session's start regardless of whether they ever checked in at
   // all. Reverts to startedAt the instant late clears.
   lastCheckinAt?: string | null;
+  // StudyHubApp's own correctedNow() -- see timeAgo/timeLeft's comments
+  // for why this card can't just call Date.now() itself the way it used
+  // to: startedAt/lastCheckinAt are both server timestamps, and this
+  // card has no way to know on its own whether the VIEWER's device clock
+  // (not the session owner's) is the one that's actually correct.
+  nowMs?: number;
   // Trading-card layout (index.html "Card inspiration" -- see Tang's World):
   // name + streak sharing a header row up top, the chosen avatar inside
   // its own inner square below it (the same shape/color/pattern already
@@ -249,7 +266,7 @@ function FriendCard({
   onRemove?: (username: string) => void;
 }) {
   const isLive = !!topic;
-  const remaining = isLive ? timeLeft(startedAt, durationMinutes) : null;
+  const remaining = isLive ? timeLeft(startedAt, durationMinutes, nowMs) : null;
 
   const avatarFrame = (
     <div className="card-avatar-frame">
@@ -299,11 +316,11 @@ function FriendCard({
               <div className={`flip-live-tag type-label${late ? " is-late" : ""}`}>
                 {late ? "NO RESPONSE" : "LIVE"}
                 {late
-                  ? (lastCheckinAt || startedAt) && ` · ${timeAgo(lastCheckinAt || startedAt)}`
+                  ? (lastCheckinAt || startedAt) && ` · ${timeAgo(lastCheckinAt || startedAt, " ago", nowMs)}`
                   : remaining
                     ? ` · ${remaining}`
                     : startedAt
-                      ? ` · ${timeAgo(startedAt)}`
+                      ? ` · ${timeAgo(startedAt, " ago", nowMs)}`
                       : ""}
               </div>
             )}
@@ -667,7 +684,7 @@ const ARENA_AMBIENT_MOVE = { duration: ARENA_WANDER_INTERVAL_MS / 1000, ease: "l
 
 // Client-local only, same status as the avatar shape/color/pattern picker
 // -- a per-viewer preference, not synced to anyone else's view of the
-// room (there's no shared "room" yet at all -- see README §4's step 4).
+// room (there's no shared "room" yet at all -- see DEV_HISTORY.md §4's step 4).
 // Each is a two-tone gradient with a hard stop partway down -- the cheap
 // "wall above, floor below" trick the reference games (Overcooked, Among
 // Us) actually use for a sense of depth, not a real 3D room.
@@ -679,7 +696,7 @@ const ARENA_BACKGROUNDS = [
 ] as const;
 type ArenaBackgroundId = (typeof ARENA_BACKGROUNDS)[number]["id"];
 
-// Arena step 2 (README §4 "Arena"): a random point within .arena-room,
+// Arena step 2 (DEV_HISTORY.md §4 "Arena"): a random point within .arena-room,
 // away from its own edges -- each avatar's name/topic labels render BELOW
 // it, which would otherwise clip against the room's own border if a
 // target landed too close to y=100.
@@ -754,7 +771,7 @@ function AvatarLaunchFlame() {
 // A labeled dot that wanders (step 2), that you can click-to-move or
 // drag-to-rotate (step 3), and that briefly trails fire when launched by
 // a fast enough rotate-release -- nothing server-bound at any point
-// (README §4's "autonomous idling, computed entirely client-side" plan).
+// (DEV_HISTORY.md §4's "autonomous idling, computed entirely client-side" plan).
 // Positioned via absolute + percentage (not flex) so an arbitrary x/y can
 // be set per avatar, not whatever flex-wrap would otherwise compute.
 function ArenaAvatar({
@@ -788,7 +805,7 @@ function ArenaAvatar({
   // AVATAR_SHAPES/AVATAR_COLORS comment above), kept live by a realtime
   // listener. rotation/launch below are the one piece still viewer-only:
   // there's genuinely no shared coordinate space to transmit a friend's
-  // own drag/launch gesture through (README §4) -- undefined for every
+  // own drag/launch gesture through (DEV_HISTORY.md §4) -- undefined for every
   // entry except the viewer's own.
   shape?: AvatarShape;
   color?: string;
@@ -819,7 +836,7 @@ function ArenaAvatar({
 }) {
   return (
     <motion.div
-      // Step 2 (README §4 "Arena"): animates toward whatever x/y the
+      // Step 2 (DEV_HISTORY.md §4 "Arena"): animates toward whatever x/y the
       // autonomous idle loop last picked, instead of snapping there --
       // "wandering," not "teleporting." The loop controls WHEN a new
       // target is picked (StudyHubApp's arena-wander effect); this
@@ -1284,7 +1301,7 @@ function StudyHubApp() {
   // view of the arena.
   const [arenaBackground, setArenaBackground] = useState<ArenaBackgroundId>(ARENA_BACKGROUNDS[0].id);
 
-  // Arena step 2 (README §4 "Arena") -- where each live avatar is
+  // Arena step 2 (DEV_HISTORY.md §4 "Arena") -- where each live avatar is
   // currently wandering TO, keyed by user id. Purely local rendering
   // state, same as everything else in the arena right now: nothing here
   // is written to or read from Supabase, no server involvement at all,
@@ -1455,6 +1472,22 @@ function StudyHubApp() {
   // identity has since taken over, regardless of async teardown timing.
   const epochRef = useRef(0);
 
+  // How far this device's own clock disagrees with the server's, in ms --
+  // 0 (assume correct) until the one-time server_now() fetch on sign-in
+  // resolves. Every elapsed/remaining-time display that compares "now"
+  // against a SERVER-set timestamp (started_at, last_checkin_at) reads
+  // correctedNow() instead of a bare Date.now(), so a viewer's own wrong
+  // clock no longer skews how long ago something looks like it happened --
+  // this was previously the same root cause as proxy.ts's documented
+  // clockSkewInMs workaround, just showing up as a wrong number on screen
+  // instead of a rejected token. Purely a display correction: it never
+  // touches what gets WRITTEN anywhere (those already compute from the
+  // server's own now() inside the relevant RPCs, e.g. end_session_segment).
+  const clockOffsetRef = useRef(0);
+  function correctedNow(): number {
+    return Date.now() + clockOffsetRef.current;
+  }
+
   // re-render every 30s so "started X min ago" keeps ticking
   const [, setTick] = useState(0);
   useEffect(() => {
@@ -1610,6 +1643,25 @@ function StudyHubApp() {
         if (data.avatar_color) setAvatarColor(data.avatar_color as string);
         if (data.avatar_pattern) setAvatarPattern(data.avatar_pattern as AvatarPattern);
       });
+
+    // One-time clock-offset calibration (see clockOffsetRef's own comment).
+    // Doesn't need to be exact to the millisecond -- this is correcting for
+    // a wrong system clock (minutes, sometimes more), not network latency
+    // (milliseconds), so the round-trip time this single request took is
+    // noise well below what it's meant to fix.
+    supabase.rpc("server_now").then(({ data, error }) => {
+      if (error || !data || epochRef.current !== myEpoch) return;
+      const offset = new Date(data).getTime() - Date.now();
+      // Scoped specifically while reviewing this change: an unparseable
+      // `data` (malformed, unexpected shape) would make `offset` NaN, which
+      // would then poison every single calculation that reads
+      // clockOffsetRef from here on -- not a visible "NaN min" everywhere
+      // (survivable), but isLateFor's `NaN > threshold` is always false,
+      // which would silently stop the check-in reminder from ever firing
+      // for anyone, with no error to notice. Guarded so a bad response
+      // just leaves the offset at its safe default (0) instead.
+      if (Number.isFinite(offset)) clockOffsetRef.current = offset;
+    });
 
     const channel = supabase.channel(presenceTopic(user.id), {
       config: { private: true, presence: { key: user.id } },
@@ -2049,7 +2101,7 @@ function StudyHubApp() {
         });
       });
 
-      // Arena step 4 (README §4 "Arena"): the authoritative source for
+      // Arena step 4 (DEV_HISTORY.md §4 "Arena"): the authoritative source for
       // this friend's arena position -- their own browser sends this
       // whenever their own position actually changes (the broadcast
       // effect above). This is the receiving half of that same pair; it's
@@ -2563,7 +2615,7 @@ function StudyHubApp() {
       });
   }
 
-  // Arena step 3 (README §4 "Arena"): click-to-move for your own avatar
+  // Arena step 3 (DEV_HISTORY.md §4 "Arena"): click-to-move for your own avatar
   // only -- never a friend's, since there's no mechanism here (and none
   // intended) for one viewer's click to move someone else's avatar in
   // their own session. Still no network write: the click just sets local
@@ -2823,7 +2875,7 @@ function StudyHubApp() {
     .filter(([, p]) => !!p.topic)
     .sort(([idA], [idB]) => (idA === user?.id ? -1 : idB === user?.id ? 1 : 0));
 
-  // Arena step 2 (README §4 "Arena"): every few seconds, give YOUR OWN
+  // Arena step 2 (DEV_HISTORY.md §4 "Arena"): every few seconds, give YOUR OWN
   // avatar a new random wander target. Only runs while the Arena tab is
   // open -- nothing to nudge if you're not looking at it.
   //
@@ -2864,7 +2916,7 @@ function StudyHubApp() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeTab, user?.id]);
 
-  // Arena step 4 (README §4 "Arena"): broadcasts your OWN position
+  // Arena step 4 (DEV_HISTORY.md §4 "Arena"): broadcasts your OWN position
   // whenever it changes, for ANY reason -- a wander tick, a click, a
   // launch all funnel through the same setArenaTargets call, so this one
   // effect covers all three without needing a separate broadcast call at
@@ -2905,24 +2957,27 @@ function StudyHubApp() {
   // so the two never disagree. No countdown here: a self-set timer counting
   // down the whole session doesn't make sense restarting at full length
   // every time a task switch resets this value.
-  const ownTimeFigure = sessionActive ? timeAgo(presenceById[user?.id ?? ""]?.started_at ?? null, "") : null;
+  const ownTimeFigure = sessionActive ? timeAgo(presenceById[user?.id ?? ""]?.started_at ?? null, "", correctedNow()) : null;
   // Secondary, smaller figure: the OVERALL session (sessionStartedAtRef,
   // untouched by Switch Task) -- this is where the optional self-set
   // countdown belongs, since that timer was always meant to apply to the
   // whole study session, not any one task within it.
   const ownSessionTotalFigure = sessionActive
-    ? timeLeft(sessionStartedAtRef.current, presenceById[user?.id ?? ""]?.duration_minutes ?? null) ??
-      timeAgo(sessionStartedAtRef.current, "")
+    ? timeLeft(sessionStartedAtRef.current, presenceById[user?.id ?? ""]?.duration_minutes ?? null, correctedNow()) ??
+      timeAgo(sessionStartedAtRef.current, "", correctedNow())
     : null;
 
   // "Late" is judged against the check-in owner's OWN interval (self:
   // checkInMinutes; a friend: friendCheckInMinutes[id], defaulting to the
   // same 30 used server-side until that friend's profile row has loaded).
   // Recomputed on every render -- driven by the existing 30s tick interval
-  // above, not a new timer.
+  // above, not a new timer. correctedNow(), not Date.now() -- last_checkin_at
+  // is a server timestamp, so this must use the SAME clock-corrected "now"
+  // as every other elapsed-time calculation, or a viewer's own wrong clock
+  // could call someone late (or not) incorrectly.
   function isLateFor(p: Presence, minutes: number): boolean {
     if (!p.topic || !p.last_checkin_at) return false;
-    return Date.now() - new Date(p.last_checkin_at).getTime() > minutes * 60000;
+    return correctedNow() - new Date(p.last_checkin_at).getTime() > minutes * 60000;
   }
 
   const myPresence = user ? presenceById[user.id] : undefined;
@@ -3328,6 +3383,7 @@ function StudyHubApp() {
                     durationMinutes={p.duration_minutes}
                     late={isLateFor(p, id === user?.id ? checkInMinutes : (friendCheckInMinutes[id] ?? 30))}
                     lastCheckinAt={p.last_checkin_at}
+                    nowMs={correctedNow()}
                     // Same raw longest_streak value either way -- just read
                     // from a different piece of state depending on whose
                     // row it is (your own vs. a fetched friend's).
@@ -3646,7 +3702,7 @@ function StudyHubApp() {
             </>
           )}
 
-          {/* Arena MVP (README §4 "Arena"): every currently-live friend
+          {/* Arena MVP (DEV_HISTORY.md §4 "Arena"): every currently-live friend
               (including yourself, same as the Friends tab's `online`
               array -- no new query) rendered as a dot that wanders on its
               own (step 2) and that you can click-to-move, for your own

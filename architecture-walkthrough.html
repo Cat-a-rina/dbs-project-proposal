@@ -166,9 +166,9 @@
 
   <header>
     <h1>Study-Hub — Architecture Walkthrough, Arrow by Arrow</h1>
-    <p class="lede">Three real request flows through the running app, broken down one network hop / one internal step at a time. This is the deep-dive companion to the README — read that first for the why, read this for exactly what happens, in order, when a button is clicked.</p>
+    <p class="lede">Three real request flows through the running app, broken down one network hop / one internal step at a time. This is the deep-dive companion to the dev history doc — read that first for the why, read this for exactly what happens, in order, when a button is clicked.</p>
     <div class="doclinks">
-      <a href="./README.md">&larr; README (concise + tradeoffs)</a>
+      <a href="./DEV_HISTORY.md">&larr; Dev History (architecture + tradeoffs)</a>
       <a href="./index.html">Full product spec &rarr;</a>
     </div>
   </header>
@@ -490,7 +490,7 @@
       <div class="gap-card">
         <strong>Multi-tab / multi-device presence</strong>
         One Clerk user currently maps to exactly one presence key (<code>user.id</code>) per channel. If the same account is open on a phone and a laptop at once, does the second <code>track()</code> silently overwrite the first, and is that the intended behavior?
-        <div class="gap-answer"><strong>Answer (resolved, for the bugs that actually mattered):</strong> a <code>sessions_one_active_per_user</code> unique constraint prevents a second tab from creating a simultaneous active row. <code>handleStop</code>/<code>handleCheckIn</code> now resolve the session id on demand from the database instead of only trusting a local ref, so acting from the "wrong" tab no longer silently no-ops. A Postgres Changes listener on each user's own sessions also clears a tab's Presence the moment its session is closed elsewhere — and now also reacts to a session <em>starting</em>, mirroring the topic onto every open tab's own meta, so closing whichever tab started it doesn't remove the live status for a second tab still showing it (Presence metas belong to the specific connection that tracked them, not the account as a whole). Deliberately <em>not</em> solved: each tab still runs its own independent Presence connection rather than true tab-leader election — see README §4 for why.</div>
+        <div class="gap-answer"><strong>Answer (resolved, for the bugs that actually mattered):</strong> a <code>sessions_one_active_per_user</code> unique constraint prevents a second tab from creating a simultaneous active row. <code>handleStop</code>/<code>handleCheckIn</code> now resolve the session id on demand from the database instead of only trusting a local ref, so acting from the "wrong" tab no longer silently no-ops. A Postgres Changes listener on each user's own sessions also clears a tab's Presence the moment its session is closed elsewhere — and now also reacts to a session <em>starting</em>, mirroring the topic onto every open tab's own meta, so closing whichever tab started it doesn't remove the live status for a second tab still showing it (Presence metas belong to the specific connection that tracked them, not the account as a whole). Deliberately <em>not</em> solved: each tab still runs its own independent Presence connection rather than true tab-leader election — see DEV_HISTORY.md §4 for why.</div>
       </div>
       <div class="gap-card">
         <strong>The reconnect grace window (v2)</strong>
@@ -609,7 +609,7 @@
   </section>
 
   <footer>
-    Part of the Study-Hub docs. See <a href="./README.md">README.md</a> for the concise architecture overview and decision tradeoffs, and <a href="./index.html">index.html</a> for the full product spec and roadmap.
+    Part of the Study-Hub docs. See <a href="./README.md">README.md</a> for a short project overview, <a href="./DEV_HISTORY.md">DEV_HISTORY.md</a> for the full architecture overview and decision tradeoffs, and <a href="./index.html">index.html</a> for the full product spec and roadmap.
   </footer>
 
 </div>
@@ -635,7 +635,7 @@
     logical_replication: "A Postgres feature that streams a readable, row-level feed of committed changes to subscribers, decoded from the write-ahead log — what Supabase Realtime's Postgres Changes feature is built on.",
     publication: "A named group of tables a Postgres database is willing to stream changes from via logical replication. A table has to be explicitly added to one before any subscriber can receive its changes.",
     browser: "What it is: the actual web browser running this app's code. What it does: executes the React/Next.js client components, holds the one long-lived WebSocket connection to Supabase Realtime open for the whole session, and never stores a password or database credential itself. How it's used here: Clerk's SDK and the Supabase client both live and run entirely inside it — 'Me' and 'Friend' in these diagrams are just this same browser code running independently on two different people's machines.",
-    clerk: "What it is: a third-party, hosted identity platform (auth-as-a-service). What it does: owns sign-up, sign-in, password storage, and session management, so this project's own code never touches a raw password. How it's used here: configured for username/password only (no email on file — see the README), and its only job besides authenticating the user is minting short-lived JWTs on demand so the browser can prove its identity to Supabase.",
+    clerk: "What it is: a third-party, hosted identity platform (auth-as-a-service). What it does: owns sign-up, sign-in, password storage, and session management, so this project's own code never touches a raw password. How it's used here: configured for username/password only (no email on file — see DEV_HISTORY.md), and its only job besides authenticating the user is minting short-lived JWTs on demand so the browser can prove its identity to Supabase.",
     supabase: "What it is: a hosted backend platform built on Postgres. What it does: bundles several separate services — PostgREST (auto-generates a REST API from the schema), Realtime (WebSocket-based Presence + Postgres Changes), and Postgres itself. How it's used here: backs the `profiles`/`friendships` tables, enforces row-level security, runs the `add_friend`/`remove_friend` functions, and pushes live updates — but notably NOT Supabase's own Auth product, which Clerk replaces entirely."
   };
 

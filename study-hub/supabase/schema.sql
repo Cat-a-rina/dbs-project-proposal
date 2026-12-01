@@ -103,7 +103,7 @@ create policy "users can read their own friendships"
 -- on the caller's own verified identity.
 --
 -- add_friend() used to write both directions the instant someone typed a
--- username, with no way for the other person to say no -- README §6's
+-- username, with no way for the other person to say no -- DEV_HISTORY.md §6's
 -- "Friend-request consent" open question, now answered: replaced by the
 -- friend_requests table and the two functions below. Dropped, not left
 -- unused, so it stops being a second, inconsistent way to create a
@@ -307,7 +307,7 @@ revoke execute on function remove_friend(text) from public;
 -- discover a username they don't have a relationship with yet, which is
 -- the same reason add_friend()/remove_friend() above are also security
 -- definer. A materially stronger version of the username-enumeration gap
--- already documented in README §7 (a live, per-keystroke dropdown versus
+-- already documented in DEV_HISTORY.md §7 (a live, per-keystroke dropdown versus
 -- one distinguishable error message) -- knowingly accepted for this
 -- project's scope (a closed class roster), not something discovered
 -- after the fact. Kept as narrow as the feature actually needs: returns
@@ -382,7 +382,7 @@ create policy "publish presence only on own topic"
     and split_part(realtime.topic(), ':', 2) = (auth.jwt()->>'sub')
   );
 
--- Arena step 4 (README §4 "Arena"): Broadcast, a third Realtime primitive
+-- Arena step 4 (DEV_HISTORY.md §4 "Arena"): Broadcast, a third Realtime primitive
 -- alongside Presence (ephemeral live status) and Postgres Changes
 -- (durable-record sync) -- used here for high-frequency ephemeral events
 -- (wander/click/launch position updates) that have no business touching
@@ -437,6 +437,28 @@ alter publication supabase_realtime add table friendships;
 -- any actual friend's, never a stranger's -- those events can ever
 -- deliver.
 alter publication supabase_realtime add table profiles;
+
+-- Found via live testing: "LIVE · 4 min" and "Total session: 4 min" were
+-- computed as Date.now() (the VIEWER's own device clock) minus a
+-- server-set timestamp (started_at/last_checkin_at) -- correct on a
+-- device with an accurate clock, but silently wrong on one that
+-- doesn't, by however far that clock is off. Same root cause as
+-- proxy.ts's documented clockSkewInMs workaround, just surfacing as a
+-- wrong number on screen instead of a rejected token. No input, no
+-- caller-identity logic, and nothing it returns is remotely sensitive
+-- (it's the server's own clock) -- so unlike every other function in
+-- this file, there's no reason to revoke the default PUBLIC execute
+-- grant here; anyone could already infer the server's rough clock from
+-- an HTTP response header on any existing request anyway.
+create or replace function server_now()
+returns timestamptz
+language sql
+stable
+as $$
+  select now();
+$$;
+
+grant execute on function server_now() to authenticated;
 
 -- ============================================================================
 -- Sessions + streaks: durable study history, deliberately separate from the
@@ -875,16 +897,16 @@ revoke execute on function force_close_stale_sessions() from public;
 -- everyone wait for tomorrow's compute_daily_streaks() run below. Bug
 -- found via live testing (twice -- the first pass only patched the
 -- SYMPTOM client-side, see the "live streak estimate" decision in
--- README §4, which is why this real fix replaces it instead of sitting
+-- DEV_HISTORY.md §4, which is why this real fix replaces it instead of sitting
 -- alongside it): current_streak/longest_streak previously only advanced
 -- once a day, so starting a session on a new day didn't actually change
 -- the database until the next morning's batch run. That's harmless when
 -- only your own screen reads the number (an optimistic same-day estimate
 -- can paper over it), but once a FRIEND's screen reads the same raw
--- column (the trading-card stat row, README §4), the lag became a real,
+-- column (the trading-card stat row, DEV_HISTORY.md §4), the lag became a real,
 -- visible disagreement between two people's screens about the same fact.
 --
--- Guarded against task switching: a Switch Task (README §4) inserts a
+-- Guarded against task switching: a Switch Task (DEV_HISTORY.md §4) inserts a
 -- new sessions row sharing the SAME session_group_id as a row that
 -- already exists, and must never be double-counted as a second day of
 -- studying -- only a row whose session_group_id has never been seen

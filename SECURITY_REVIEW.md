@@ -57,7 +57,7 @@ Verify with `select has_function_privilege('anon', 'public.search_usernames(text
 
 ### 4. [MEDIUM] Username enumeration via the add-friend typeahead
 
-**Where:** `schema.sql`, `search_usernames(p_query text)`. Already identified and documented in this project's own README (§7) as a knowingly accepted tradeoff for a closed class roster — repeated here because the review was asked to list *all* security problems found, not only new ones.
+**Where:** `schema.sql`, `search_usernames(p_query text)`. Already identified and documented in DEV_HISTORY.md (§7) as a knowingly accepted tradeoff for a closed class roster — repeated here because the review was asked to list *all* security problems found, not only new ones.
 
 **Why it matters:** any signed-in user can discover every registered username, letter by letter, through the live dropdown — a materially stronger version of the generic "add_friend fails distinguishably" enumeration gap. Scoped tightly already (username column only, 8-row cap, debounced), but still a real information leak once this app leaves a closed, trusted roster.
 
@@ -156,4 +156,17 @@ Two things outside this review's scope, worth a plain mention rather than a numb
 
 ---
 
-*This file is a snapshot as of the date above. If `schema.sql` or the RLS/grant story changes, re-run this review rather than trusting this list to still be accurate — see README §8 for this project's standing practice of logging every bug found afterward, the same way these findings should be tracked once fixed.*
+## New function reviewed since the original pass: `server_now()`
+
+Added to fix a display bug (elapsed-time figures reading wrong on a device with an inaccurate clock — see DEV_HISTORY.md §8), not in response to a security finding. Reviewed anyway, same bar as everything else in `schema.sql`:
+
+- Takes no parameters — nothing for a caller to manipulate.
+- Touches no table and no `profiles`/`sessions`/`friendships` row — just `select now()`, so there's no RLS to reason about and no `security definer` needed (it never needs to exceed what the calling role could already do).
+- Returns the server's own clock reading, which isn't sensitive information — and deliberately **not** revoked from `PUBLIC`, unlike every other function in this file. That's a considered exception, not a missed case: there's no identity logic to bypass, and anyone can already infer the server's rough clock from the `Date` header on any existing HTTP response, so leaving this one callable by `anon` adds no new information a client didn't already have access to.
+- Negligible cost per call (no table I/O), called at most once per sign-in by this app's own client — not a meaningful amplification/DoS vector even with the default grant left in place.
+
+One real fragility found while reviewing the client-side change that calls it: the computed clock offset was not guarded against a malformed/unparseable response producing `NaN`, which would have silently and permanently disabled the check-in-reminder feature (`isLateFor`'s `NaN > threshold` is always `false`) rather than failing loudly. Fixed with a `Number.isFinite(offset)` guard before the value is ever used — a bad response now just leaves the offset at its safe default (0, meaning "assume this device's clock is correct," the exact pre-fix behavior) instead of poisoning every subsequent calculation.
+
+---
+
+*This file is a snapshot as of the date above. If `schema.sql` or the RLS/grant story changes, re-run this review rather than trusting this list to still be accurate — see DEV_HISTORY.md §8 for this project's standing practice of logging every bug found afterward, the same way these findings should be tracked once fixed.*
