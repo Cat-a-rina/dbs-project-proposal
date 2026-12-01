@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Study-Hub — Soft Brutalism, accent color options (UI only, parked for later)</title>
+<style>
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    font-family: Arial, sans-serif;
+    background: #f1f1ef;
+    color: #111;
+  }
+  .intro {
+    max-width: 900px;
+    margin: 0 auto;
+    padding: 40px 24px 20px;
+  }
+  .intro h1 { font-size: 1.6rem; margin-bottom: 6px; }
+  .intro p { color: #444; line-height: 1.5; }
+  .intro .flag {
+    background: #fff3cd;
+    border: 2px solid #111;
+    padding: 10px 14px;
+    border-radius: 4px;
+    font-size: 0.9rem;
+    margin-top: 14px;
+  }
+  nav.toc {
+    max-width: 900px;
+    margin: 0 auto 30px;
+    padding: 0 24px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  nav.toc a {
+    font-size: 0.8rem;
+    text-decoration: none;
+    color: #111;
+    border: 2px solid #111;
+    padding: 5px 10px;
+    border-radius: 4px;
+    background: #fff;
+  }
+  nav.toc a:hover { background: #111; color: #fff; }
+
+  /* ===== same shared template as neobrutalism-explorations.html ===== */
+  section.variant {
+    --bg: #fff;
+    --panel: #fff;
+    --ink: #2e2140;
+    --accent: #c9f7d8;
+    --accent2: #e3d2ff;
+    --border: #2e2140;
+    --borderW: 2px;
+    --shadowColor: #b8a8e0;
+    --shadowOff: 5px;
+    --radius: 10px;
+    --font: 'Segoe UI', sans-serif;
+    --cardBack: repeating-linear-gradient(45deg, #111, #111 6px, #333 6px, #333 12px);
+
+    background: var(--bg);
+    color: var(--ink);
+    font-family: var(--font);
+    padding: 36px 24px 60px;
+    border-top: 8px solid var(--ink);
+  }
+  .variant-inner { max-width: 900px; margin: 0 auto; }
+  .variant-label {
+    font-size: 0.75rem;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    margin-bottom: 4px;
+    opacity: 0.7;
+  }
+  .variant-title {
+    font-size: 1.4rem;
+    font-weight: 800;
+    margin: 0 0 18px;
+  }
+  .panel {
+    background: var(--panel);
+    border: var(--borderW) solid var(--border);
+    border-radius: var(--radius);
+    box-shadow: var(--shadowOff) var(--shadowOff) 0 0 var(--shadowColor);
+    padding: 18px 20px;
+    margin-bottom: 20px;
+  }
+  .topbar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  .brand { font-weight: 900; font-size: 1.1rem; }
+  .btn {
+    display: inline-block;
+    background: var(--accent);
+    border: var(--borderW) solid var(--border);
+    color: var(--ink);
+    font-weight: 800;
+    padding: 8px 16px;
+    border-radius: var(--radius);
+    box-shadow: 4px 4px 0 0 var(--shadowColor);
+    cursor: pointer;
+    text-transform: uppercase;
+    font-size: 0.85rem;
+    transition: transform 0.08s ease;
+  }
+  .btn:active { transform: translate(4px, 4px); box-shadow: 0 0 0 0 var(--shadowColor); }
+
+  .online-row { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 14px; }
+  .online-chip {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    border: var(--borderW) solid var(--border);
+    background: var(--panel);
+    padding: 5px 10px 5px 8px;
+    border-radius: 999px;
+    font-size: 0.8rem;
+    font-weight: 700;
+  }
+  .dot {
+    width: 9px; height: 9px; border-radius: 50%;
+    background: #28c76f;
+    box-shadow: 0 0 0 0 rgba(40,199,111, 0.6);
+    animation: pulse 1.6s infinite;
+  }
+  @keyframes pulse {
+    0% { box-shadow: 0 0 0 0 rgba(40,199,111,0.55); }
+    70% { box-shadow: 0 0 0 8px rgba(40,199,111,0); }
+    100% { box-shadow: 0 0 0 0 rgba(40,199,111,0); }
+  }
+
+  .card-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 14px;
+    margin-top: 16px;
+  }
+  @media (max-width: 700px) { .card-grid { grid-template-columns: repeat(2, 1fr); } }
+
+  .flip-card {
+    perspective: 800px;
+    height: 150px;
+  }
+  .flip-inner {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    transition: transform 0.5s;
+    transform-style: preserve-3d;
+  }
+  .flip-card:hover .flip-inner,
+  .flip-card.is-flipped .flip-inner {
+    transform: rotateY(180deg);
+  }
+  .flip-face {
+    position: absolute;
+    inset: 0;
+    border: var(--borderW) solid var(--border);
+    border-radius: var(--radius);
+    backface-visibility: hidden;
+    box-shadow: 4px 4px 0 0 var(--shadowColor);
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    text-align: center;
+    padding: 8px;
+  }
+  .flip-back {
+    background: var(--cardBack);
+    color: #fff;
+    font-size: 0.7rem;
+    font-weight: 800;
+    letter-spacing: 0.1em;
+  }
+  .flip-front {
+    background: var(--panel);
+    transform: rotateY(180deg);
+  }
+  .flip-front.is-live { border-color: #28c76f; box-shadow: 4px 4px 0 0 #1f9d57; }
+  .flip-front .name { font-weight: 900; font-size: 0.9rem; }
+  .flip-front .topic { font-size: 0.72rem; margin-top: 4px; opacity: 0.8; }
+  .flip-front .live-tag {
+    margin-top: 6px;
+    font-size: 0.65rem;
+    font-weight: 800;
+    color: #1f9d57;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+
+  .log-feed {
+    margin-top: 14px;
+    border: var(--borderW) solid var(--border);
+    border-radius: var(--radius);
+    background: var(--accent2);
+    color: var(--ink);
+    padding: 10px 14px;
+    font-weight: 800;
+    font-size: 0.85rem;
+    box-shadow: 4px 4px 0 0 var(--shadowColor);
+  }
+  .hint-row { font-size: 0.7rem; opacity: 0.6; margin-top: 6px; }
+</style>
+</head>
+<body>
+
+<div class="intro">
+  <h1>Study-Hub — Soft brutalism, accent color options</h1>
+  <p>Same structure as the "Soft Mint" variant you liked — 10px rounded corners, thin 2px dark-plum border, soft offset shadow, default black-striped card backs — with four different takes on the accent pair, since the original mint + lavender combo wasn't landing. Keeps green as one accent in every option; only the second tint (and background tint) changes.</p>
+  <div class="flag">Parked: visual reference only, no backend logic. Hover any face-down card to preview the flip animation.</div>
+</div>
+
+<nav class="toc">
+  <a href="#s1">1. Mint + Coral</a>
+  <a href="#s2">2. Mint + Butter Yellow</a>
+  <a href="#s3">3. Mint + Sky Blue</a>
+  <a href="#s4">4. Sage + Sand</a>
+</nav>
+
+<!-- 1 -->
+<section id="s1" class="variant" style="--bg:#fdf3f0; --panel:#ffffff; --ink:#2e2140; --accent:#c9f7d8; --accent2:#ffb4a2; --border:#2e2140; --borderW:2px; --shadowColor:#d98a73; --shadowOff:5px; --radius:10px; --font:'Segoe UI', sans-serif;">
+  <div class="variant-inner">
+    <div class="variant-label">Option 1</div>
+    <div class="variant-title">Mint + Coral — cool green against a warm coral/peach</div>
+    <div class="panel">
+      <div class="topbar">
+        <div class="brand">STUDY-HUB</div>
+        <button class="btn">+ Start Session</button>
+      </div>
+      <div class="online-row">
+        <div class="online-chip"><span class="dot"></span> Max</div>
+        <div class="online-chip"><span class="dot"></span> Jon</div>
+      </div>
+    </div>
+    <div class="card-grid">
+      <div class="flip-card is-flipped"><div class="flip-inner"><div class="flip-face flip-back">OFFLINE</div><div class="flip-face flip-front is-live"><div class="name">Max</div><div class="topic">CS 151 PSET</div><div class="live-tag"><span class="dot"></span>LIVE</div></div></div></div>
+      <div class="flip-card"><div class="flip-inner"><div class="flip-face flip-back">OFFLINE</div><div class="flip-face flip-front"><div class="name">Priya</div></div></div></div>
+      <div class="flip-card is-flipped"><div class="flip-inner"><div class="flip-face flip-back">OFFLINE</div><div class="flip-face flip-front is-live"><div class="name">Jon</div><div class="topic">Reading</div><div class="live-tag"><span class="dot"></span>LIVE</div></div></div></div>
+      <div class="flip-card"><div class="flip-inner"><div class="flip-face flip-back">OFFLINE</div><div class="flip-face flip-front"><div class="name">Sam</div></div></div></div>
+    </div>
+    <div class="log-feed">⚡ Jon just completed Reading — Week 7!</div>
+  </div>
+</section>
+
+<!-- 2 -->
+<section id="s2" class="variant" style="--bg:#fdfaf0; --panel:#ffffff; --ink:#2e2140; --accent:#c9f7d8; --accent2:#fff3b0; --border:#2e2140; --borderW:2px; --shadowColor:#e0c96a; --shadowOff:5px; --radius:10px; --font:'Segoe UI', sans-serif;">
+  <div class="variant-inner">
+    <div class="variant-label">Option 2</div>
+    <div class="variant-title">Mint + Butter Yellow — mint with a cheerful soft yellow</div>
+    <div class="panel">
+      <div class="topbar">
+        <div class="brand">STUDY-HUB</div>
+        <button class="btn">+ Start Session</button>
+      </div>
+      <div class="online-row">
+        <div class="online-chip"><span class="dot"></span> Max</div>
+        <div class="online-chip"><span class="dot"></span> Jon</div>
+      </div>
+    </div>
+    <div class="card-grid">
+      <div class="flip-card is-flipped"><div class="flip-inner"><div class="flip-face flip-back">OFFLINE</div><div class="flip-face flip-front is-live"><div class="name">Max</div><div class="topic">CS 151 PSET</div><div class="live-tag"><span class="dot"></span>LIVE</div></div></div></div>
+      <div class="flip-card"><div class="flip-inner"><div class="flip-face flip-back">OFFLINE</div><div class="flip-face flip-front"><div class="name">Priya</div></div></div></div>
+      <div class="flip-card is-flipped"><div class="flip-inner"><div class="flip-face flip-back">OFFLINE</div><div class="flip-face flip-front is-live"><div class="name">Jon</div><div class="topic">Reading</div><div class="live-tag"><span class="dot"></span>LIVE</div></div></div></div>
+      <div class="flip-card"><div class="flip-inner"><div class="flip-face flip-back">OFFLINE</div><div class="flip-face flip-front"><div class="name">Sam</div></div></div></div>
+    </div>
+    <div class="log-feed">⚡ Jon just completed Reading — Week 7!</div>
+  </div>
+</section>
+
+<!-- 3 -->
+<section id="s3" class="variant" style="--bg:#f0f6fb; --panel:#ffffff; --ink:#2e2140; --accent:#c9f7d8; --accent2:#a8d8ff; --border:#2e2140; --borderW:2px; --shadowColor:#6fa8d6; --shadowOff:5px; --radius:10px; --font:'Segoe UI', sans-serif;">
+  <div class="variant-inner">
+    <div class="variant-label">Option 3</div>
+    <div class="variant-title">Mint + Sky Blue — two cool, calm tones, no warm colors</div>
+    <div class="panel">
+      <div class="topbar">
+        <div class="brand">STUDY-HUB</div>
+        <button class="btn">+ Start Session</button>
+      </div>
+      <div class="online-row">
+        <div class="online-chip"><span class="dot"></span> Max</div>
+        <div class="online-chip"><span class="dot"></span> Jon</div>
+      </div>
+    </div>
+    <div class="card-grid">
+      <div class="flip-card is-flipped"><div class="flip-inner"><div class="flip-face flip-back">OFFLINE</div><div class="flip-face flip-front is-live"><div class="name">Max</div><div class="topic">CS 151 PSET</div><div class="live-tag"><span class="dot"></span>LIVE</div></div></div></div>
+      <div class="flip-card"><div class="flip-inner"><div class="flip-face flip-back">OFFLINE</div><div class="flip-face flip-front"><div class="name">Priya</div></div></div></div>
+      <div class="flip-card is-flipped"><div class="flip-inner"><div class="flip-face flip-back">OFFLINE</div><div class="flip-face flip-front is-live"><div class="name">Jon</div><div class="topic">Reading</div><div class="live-tag"><span class="dot"></span>LIVE</div></div></div></div>
+      <div class="flip-card"><div class="flip-inner"><div class="flip-face flip-back">OFFLINE</div><div class="flip-face flip-front"><div class="name">Sam</div></div></div></div>
+    </div>
+    <div class="log-feed">⚡ Jon just completed Reading — Week 7!</div>
+  </div>
+</section>
+
+<!-- 4 -->
+<section id="s4" class="variant" style="--bg:#f6f3ec; --panel:#ffffff; --ink:#2e2140; --accent:#8fd9a8; --accent2:#f0d9a8; --border:#2e2140; --borderW:2px; --shadowColor:#c9ab6e; --shadowOff:5px; --radius:10px; --font:'Segoe UI', sans-serif;">
+  <div class="variant-inner">
+    <div class="variant-label">Option 4</div>
+    <div class="variant-title">Sage + Sand — deeper, earthier green with warm tan</div>
+    <div class="panel">
+      <div class="topbar">
+        <div class="brand">STUDY-HUB</div>
+        <button class="btn">+ Start Session</button>
+      </div>
+      <div class="online-row">
+        <div class="online-chip"><span class="dot"></span> Max</div>
+        <div class="online-chip"><span class="dot"></span> Jon</div>
+      </div>
+    </div>
+    <div class="card-grid">
+      <div class="flip-card is-flipped"><div class="flip-inner"><div class="flip-face flip-back">OFFLINE</div><div class="flip-face flip-front is-live"><div class="name">Max</div><div class="topic">CS 151 PSET</div><div class="live-tag"><span class="dot"></span>LIVE</div></div></div></div>
+      <div class="flip-card"><div class="flip-inner"><div class="flip-face flip-back">OFFLINE</div><div class="flip-face flip-front"><div class="name">Priya</div></div></div></div>
+      <div class="flip-card is-flipped"><div class="flip-inner"><div class="flip-face flip-back">OFFLINE</div><div class="flip-face flip-front is-live"><div class="name">Jon</div><div class="topic">Reading</div><div class="live-tag"><span class="dot"></span>LIVE</div></div></div></div>
+      <div class="flip-card"><div class="flip-inner"><div class="flip-face flip-back">OFFLINE</div><div class="flip-face flip-front"><div class="name">Sam</div></div></div></div>
+    </div>
+    <div class="log-feed">⚡ Jon just completed Reading — Week 7!</div>
+  </div>
+</section>
+
+</body>
+</html>

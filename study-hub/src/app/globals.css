@@ -188,9 +188,16 @@ input {
    justify-content: center keeps the main window centered the same as
    before when .side-windows isn't rendered (before joining), and
    flex-wrap lets .side-windows drop below instead of squeezing both
-   columns illegibly on a narrow viewport. */
+   columns illegibly on a narrow viewport.
+   980px, not 900px: .main-window-col's flex-basis (600) + .side-windows'
+   (260, after its own widening) + the gap between them (18) + this
+   container's own left/right padding (14 each) comes to 906px -- with
+   the old 900px cap, that was already over budget, so the two columns
+   were wrapping onto separate lines at EVERY width, full desktop
+   screens included, not just genuinely narrow ones. 980px leaves real
+   margin above that 906px floor. */
 .page-shell {
-  max-width: 900px;
+  max-width: 980px;
   width: 100%;
   margin: var(--space-5) auto;
   padding: 0 var(--space-3) var(--space-5);
@@ -223,9 +230,33 @@ input {
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
-  flex: 1 1 220px;
-  max-width: 260px;
-  min-width: 220px;
+  flex: 1 1 260px;
+  /* Widened from 220-260px -- the timeline rail (time column + dot/line +
+     bar) was feeling cramped at the old width. Notifications widens by
+     the same amount for symmetry, even though its own content doesn't
+     need the extra room. */
+  max-width: 320px;
+  min-width: 260px;
+}
+
+/* .side-windows comes before .main-window-col in the DOM (purely so it
+   renders on the left at full width, matching index.html's mockup) --
+   but that same DOM order means once .page-shell's flex-wrap actually
+   kicks in on a narrow viewport, .side-windows claims the first line
+   (top) and the main window wraps below it, which reads backwards: the
+   thing you're actually using (Session/Friends/Profile/Arena) buried
+   under two pop-ups. `order` only reorders visual position, never DOM
+   position, so this is scoped to roughly where that wrap actually
+   starts happening (906px, per the math on .page-shell above, rounded
+   up for margin) -- it doesn't touch the side-by-side arrangement above
+   that width at all, only which one wraps to the top below it. */
+@media (max-width: 920px) {
+  .main-window-col {
+    order: 1;
+  }
+  .side-windows {
+    order: 2;
+  }
 }
 
 /* The "floating mini window" card (index.html's /design-system mockup)
@@ -302,6 +333,7 @@ input {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  flex-wrap: wrap;
   gap: var(--space-3);
 }
 
@@ -309,6 +341,13 @@ input {
   font-weight: 900;
   font-size: 1.2rem;
   letter-spacing: 0.02em;
+  /* Without this, a narrow viewport (iPhone-width) squeezed this flex
+     item down to its min-content width, and the browser used the
+     hyphen in "Study-Hub" as a line-break opportunity -- wrapping mid-
+     word into "Study-" / "Hub". nowrap plus .topbar's own flex-wrap
+     above means the chip row drops to its own line instead, leaving the
+     brand its full width on its own line. */
+  white-space: nowrap;
 }
 
 .section-heading {
@@ -484,6 +523,94 @@ input {
   align-items: flex-start;
 }
 
+/* Add-friend typeahead -- rendered through a portal straight into
+   document.body (page.tsx), not as a normal child of .input-wrap, so
+   .window-chrome's own overflow: hidden (its rounded-corner frame) can't
+   clip it. position: fixed + the inline top/left/width below (computed
+   from the real input's bounding box) is what places it back where it
+   visually belongs despite living outside the window-chrome DOM subtree. */
+.username-suggestions {
+  position: fixed;
+  z-index: 50;
+  background: var(--panel);
+  border: var(--border-width) solid var(--border-color);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-offset) var(--shadow-offset) 0 0 var(--shadow-color);
+  list-style: none;
+  max-height: 180px;
+  overflow-y: auto;
+}
+
+.username-suggestion {
+  display: block;
+  width: 100%;
+  text-align: left;
+  padding: var(--space-2) var(--space-3);
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 0.9rem;
+  color: var(--ink);
+}
+
+.username-suggestion:hover,
+.username-suggestion:focus-visible {
+  background: var(--bg);
+}
+
+.username-suggestion-empty {
+  padding: var(--space-2) var(--space-3);
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+
+/* ============================================================
+   Guest gate modal -- opens over whichever tab a signed-out visitor was
+   already on, never a page navigation away from it.
+   ============================================================ */
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(46, 33, 64, 0.45);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 100;
+  padding: var(--space-3);
+}
+
+.modal-card {
+  max-width: 360px;
+  width: 100%;
+  margin-bottom: 0;
+}
+
+/* Inline field-level feedback (AuthModal) -- username taken, password
+   too short/weak, etc. -- separate from .state-box's own error styling,
+   which reads as a banner-level message, not something tied to one
+   specific field directly underneath it. */
+.field-error {
+  color: #c0392b;
+  font-size: 0.78rem;
+  margin-top: var(--space-1, 4px);
+}
+
+/* Plain-text toggle link (AuthModal's "Already have an account?") --
+   deliberately not .btn-secondary/.btn-primary, which both read as
+   buttons for a primary action; this is a secondary navigation choice,
+   so it's styled like a link instead. */
+.link-button {
+  background: none;
+  border: none;
+  padding: 0;
+  font: inherit;
+  font-weight: 700;
+  color: var(--ink);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
 /* ============================================================
    Toggle
    ============================================================ */
@@ -546,6 +673,11 @@ input {
   border: var(--border-width) solid var(--border-color);
   border-radius: 999px;
   padding: var(--space-1) var(--space-3);
+  /* Same reasoning as .brand's own nowrap above -- a squeezed chip
+     should wrap as a whole unit onto the next line (its parent row
+     already allows that), not break its own text mid-word ("2 days"
+     becoming two lines inside one pill). */
+  white-space: nowrap;
   font-size: 0.78rem;
   font-weight: 700;
   background: var(--panel);
@@ -579,9 +711,49 @@ input {
    ============================================================ */
 .card-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
   gap: var(--space-3);
   list-style: none;
+}
+
+/* A pending outgoing friend request: deliberately NOT a full .flip-card --
+   there's no avatar to show for someone who isn't a friend yet (see the
+   comment at this card's call site in page.tsx), so this is a plain,
+   reduced-opacity placeholder in the same grid instead of a card pretending
+   to have content it doesn't have access to. */
+.friend-card-pending {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  height: 290px;
+  border: var(--border-width) dashed var(--border-color);
+  border-radius: var(--radius);
+  background: var(--panel);
+  opacity: 0.55;
+  text-align: center;
+  font-weight: 700;
+}
+
+.friend-request-list {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-bottom: var(--space-3);
+}
+
+.friend-request-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  border: var(--border-width) solid var(--border-color);
+  border-radius: var(--radius);
+  padding: var(--space-2) var(--space-3);
+  background: var(--panel);
+  font-weight: 700;
 }
 
 .flip-card {
@@ -592,7 +764,12 @@ input {
 
 .flip-card-scene {
   perspective: 800px;
-  height: 110px;
+  /* Tall enough for the worst case: the live tag's "NO RESPONSE · STARTED
+     N MIN AGO" text wrapping to two lines in a narrow card. The avatar
+     square (flex-shrink: 0) won't yield room to it, so previously that
+     wrap pushed/clipped the rest of the face instead of just taking more
+     vertical space. */
+  height: 290px;
 }
 
 .flip-inner {
@@ -605,11 +782,6 @@ input {
 
 .flip-inner.is-flipped {
   transform: rotateY(180deg);
-}
-
-/* Per-card grayscale toggle: desaturates only the card it's applied to. */
-.flip-inner.is-grayscale {
-  filter: grayscale(1);
 }
 
 .flip-face {
@@ -625,7 +797,7 @@ input {
   align-items: center;
   text-align: center;
   padding: var(--space-2);
-  gap: 2px;
+  gap: 4px;
 }
 
 .flip-face-back {
@@ -646,15 +818,113 @@ input {
   box-shadow: 4px 4px 0 0 #1f9d57;
 }
 
-/* Typography inside the card front reuses the type-role classes above
-   (type-heading / type-body / type-label) rather than one-off sizes. */
-.flip-face-front .type-heading {
-  font-size: 0.9rem;
+/* Your own card -- sky blue instead of the friend green/black-stripe scheme,
+   so your own entry reads as visually distinct from every friend's at a
+   glance, independent of live/offline state. Specificity (3 classes) beats
+   .flip-face-front.is-live (2 classes) regardless of source order, so this
+   correctly overrides the live-green treatment on your own card too. */
+.flip-inner.is-own .flip-face-back {
+  background: repeating-linear-gradient(45deg, #14365c, #14365c 6px, #2f6fa8 6px, #2f6fa8 12px);
 }
 
+.flip-inner.is-own .flip-face-front,
+.flip-inner.is-own .flip-face-front.is-live {
+  border-color: #2f7cc9;
+  box-shadow: 4px 4px 0 0 #1f5f9e;
+}
+
+/* Typography inside the card front reuses the type-role classes above
+   (type-heading / type-body / type-label) rather than one-off sizes. */
 .flip-face-front .type-body {
   font-size: 0.72rem;
   opacity: 0.8;
+}
+
+/* Trading-card layout (index.html "Card inspiration" -- Tang's World):
+   name + streak sharing a header row up top (matching the reference's
+   name-and-rarity-stars row), the avatar inside its own inner square
+   below it. Name/avatar/streak are shown on both faces since they're
+   facts about the person, not their current session -- only the
+   topic/live tag below are live-only. */
+.card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  width: 100%;
+  gap: var(--space-1);
+}
+
+.card-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-weight: 800;
+  font-size: 0.82rem;
+  line-height: 1.15;
+  min-width: 0;
+  overflow-wrap: break-word;
+  text-align: left;
+}
+
+/* Coarse live/not-live indicator next to the name -- same idea as the
+   topbar's own .chip-dot next to your name, just two-state here (the
+   finer-grained late/"NO RESPONSE" distinction stays on the live-tag
+   text below, conveyed by color and wording, not a third dot color). */
+.card-status-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--muted);
+  display: inline-block;
+  flex-shrink: 0;
+}
+
+.card-status-dot.is-live {
+  background: #28c76f;
+}
+
+.card-avatar-frame {
+  width: 100%;
+  max-width: 160px;
+  aspect-ratio: 1;
+  flex-shrink: 0;
+  border: var(--border-width) solid currentColor;
+  border-radius: calc(var(--radius) - 3px);
+  background: var(--bg);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.card-avatar-frame svg {
+  width: 85%;
+  height: 85%;
+}
+
+.card-stat {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 0.68rem;
+  font-weight: 800;
+  flex-shrink: 0;
+}
+
+.card-stat-icon {
+  font-size: 0.85rem;
+  line-height: 1;
+}
+
+.card-status-label {
+  font-size: 0.62rem;
+  letter-spacing: 0.06em;
+  opacity: 0.85;
+}
+
+.card-topic {
+  max-width: 100%;
+  word-break: break-word;
 }
 
 .flip-live-tag {
@@ -665,28 +935,79 @@ input {
   color: #1f9d57;
 }
 
-.status-dot {
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
-  background: #28c76f;
-  display: inline-block;
-  flex-shrink: 0;
-}
-
 /* Live but hasn't confirmed a check-in within their own window -- reuses the
-   existing error red rather than inventing a new color, matching the
-   accessibility note that status needs to read without relying on hue alone
-   (the label text already changes to "NO RESPONSE", not just the dot). */
+   existing error red rather than inventing a new color. The dot itself
+   moved up to the header row (card-status-dot, above) as a simpler
+   green/gray live indicator; this text color plus the "NO RESPONSE"
+   wording is what now carries the finer-grained distinction. */
 .flip-live-tag.is-late {
   color: #c0392b;
-}
-.flip-live-tag.is-late .status-dot {
-  background: #c0392b;
 }
 
 .card-remove-btn {
   align-self: center;
+}
+
+/* ============================================================
+   Your Timeline -- vertical rail (start time + duration, a dot, a
+   connecting line down to the next session). The existing colorful task
+   bar and per-task legend live unchanged in .timeline-content; this is
+   purely the added rail alongside them.
+   ============================================================ */
+.timeline-row {
+  display: flex;
+  align-items: stretch;
+  gap: var(--space-2);
+}
+
+.timeline-row + .timeline-row {
+  margin-top: var(--space-2);
+}
+
+.timeline-time {
+  flex-shrink: 0;
+  width: 54px;
+  text-align: right;
+  padding-top: 1px;
+}
+
+.timeline-time-label {
+  white-space: nowrap;
+}
+
+.timeline-duration {
+  font-size: 0.68rem;
+  color: var(--muted);
+  margin-top: 2px;
+}
+
+.timeline-rail {
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 12px;
+}
+
+.timeline-dot {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  border: var(--border-width) solid var(--border-color);
+  flex-shrink: 0;
+}
+
+.timeline-line {
+  width: 3px;
+  flex: 1;
+  min-height: var(--space-3);
+  margin-top: 2px;
+  border-radius: 2px;
+}
+
+.timeline-content {
+  flex: 1;
+  min-width: 0;
 }
 
 /* ============================================================
@@ -779,6 +1100,42 @@ input {
   margin-bottom: calc(-1 * var(--border-width));
 }
 
+/* A pending count, same red as .state-box.state-error -- this is
+   specifically "something needs your decision" (approve/deny), not a
+   neutral status update, so it borrows that color rather than introducing
+   a third accent just for this one badge.
+
+   Bug found via live testing: this used to anchor off `position: relative`
+   on .tab-bar-btn itself. That made EVERY tab button a positioned element,
+   not just the one with a badge -- and positioned elements paint above
+   every static sibling in the same stacking context regardless of DOM
+   order, which includes the .window-chrome panel sitting right below the
+   tab bar. Each button's own drop shadow (offset down-right, meant to
+   peek out from BEHIND the panel below it) started painting IN FRONT of
+   that panel instead. Anchoring off .tab-badge-wrap (a small positioned
+   span wrapping just the label + badge, not the whole button) fixes it
+   without making the buttons themselves positioned at all. */
+.tab-badge-wrap {
+  position: relative;
+  display: inline-block;
+}
+
+.tab-badge {
+  position: absolute;
+  top: -8px;
+  right: -8px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: #c0392b;
+  color: #fff;
+  font-size: 0.68rem;
+  line-height: 18px;
+  text-align: center;
+  border: var(--border-width) solid var(--border-color);
+}
+
 .tab-bar-btn.is-active {
   color: var(--ink);
   background: var(--panel);
@@ -794,9 +1151,22 @@ input {
    with content, since nothing ever makes this box taller -- avatars will
    be positioned inside it (step 1 proper), not stacked below each other.
    ============================================================ */
+/* Room + the background picker beside it, side by side -- wraps on a
+   narrow viewport instead of squeezing both illegibly. */
+.arena-layout {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+}
+
 .arena-room {
   position: relative;
-  width: 100%;
+  /* Was width: 100% -- now shares the row with .arena-sidebar instead of
+     claiming the whole width itself. min-width keeps it from shrinking
+     below a usable size before wrapping. */
+  flex: 1 1 320px;
+  min-width: 280px;
   aspect-ratio: 16 / 9;
   background: var(--bg);
   border: var(--border-width) solid var(--border-color);
@@ -808,6 +1178,43 @@ input {
   /* Step 3: the room is click-to-move now -- signals that before the
      first click, not just once an avatar is already visible in it. */
   cursor: pointer;
+}
+
+.arena-sidebar {
+  flex: 0 0 160px;
+}
+
+/* Same "hasn't checked in" fact the Friends tab's card already shows as
+   NO RESPONSE text -- a dot here instead, since the Arena is a spatial
+   view with no room for a label over a moving avatar's head. */
+.arena-late-dot {
+  position: absolute;
+  top: -8px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #c0392b;
+  border: var(--border-width) solid var(--border-color);
+  z-index: 1;
+}
+
+.arena-bg-swatch {
+  /* Compact square, not a full-width 40px-tall bar -- same footprint
+     class as the Color picker's circles (profile tab), so four of these
+     take a wrapping row or two instead of a tall stack. */
+  width: 44px;
+  height: 36px;
+  border: var(--border-width) solid var(--border-color);
+  border-radius: var(--radius);
+  cursor: pointer;
+  padding: 0;
+}
+
+.arena-bg-swatch.is-selected {
+  outline: 3px solid var(--shadow-color);
+  outline-offset: 2px;
 }
 
 /* A launched avatar's trailing flame (AvatarLaunchFlame, page.tsx) --

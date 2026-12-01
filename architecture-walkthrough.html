@@ -1,0 +1,700 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Study-Hub — Architecture Walkthrough, Arrow by Arrow</title>
+<style>
+  :root {
+    --ink: #2e2140;
+    --muted: #6b5d7a;
+    --bg: #f7f5f2;
+    --panel: #ffffff;
+    --ui: #dbeaff;
+    --auth: #e3d2ff;
+    --db: #8fd9a8;
+    --rt: #6fa8d6;
+    --friend: #f0d9a8;
+    --line: #2e2140;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    font-family: 'Segoe UI', Arial, sans-serif;
+    background: var(--bg);
+    color: var(--ink);
+    line-height: 1.55;
+  }
+  .wrap { max-width: 880px; margin: 0 auto; padding: 40px 24px 80px; }
+
+  header h1 { font-size: 1.9rem; margin: 0 0 6px; }
+  header p.lede { color: var(--muted); font-size: 1rem; max-width: 640px; }
+  .doclinks { margin: 18px 0 0; font-size: 0.85rem; }
+  .doclinks a {
+    display: inline-block; margin-right: 10px; padding: 5px 12px;
+    border: 2px solid var(--ink); border-radius: 999px; text-decoration: none;
+    color: var(--ink); background: #fff;
+  }
+  .doclinks a:hover { background: var(--ink); color: #fff; }
+
+  nav.toc {
+    margin: 28px 0 40px; padding: 16px 18px; background: var(--panel);
+    border: 2px solid var(--ink); border-radius: 10px; box-shadow: 5px 5px 0 0 #d8cdee;
+  }
+  nav.toc h2 { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); margin: 0 0 8px; }
+  nav.toc ol { margin: 0; padding-left: 20px; }
+  nav.toc a { color: var(--ink); text-decoration: none; font-weight: 600; }
+  nav.toc a:hover { text-decoration: underline; }
+
+  section.trace { margin-bottom: 64px; }
+  section.trace h2 { font-size: 1.4rem; margin-bottom: 4px; }
+  section.trace p.summary { color: var(--muted); margin-top: 0; max-width: 620px; }
+
+  .swimlanes {
+    display: flex; gap: 10px; flex-wrap: wrap; margin: 20px 0 28px;
+  }
+  .lane {
+    flex: 1; min-width: 140px; text-align: center; padding: 10px 8px;
+    border: 2px solid var(--ink); border-radius: 8px; font-weight: 700; font-size: 0.85rem;
+  }
+
+  .steps { position: relative; padding-left: 0; }
+  .step {
+    display: flex; gap: 16px; margin-bottom: 18px; align-items: flex-start;
+  }
+  .step .num {
+    flex: 0 0 34px; height: 34px; border-radius: 50%; border: 2px solid var(--ink);
+    display: flex; align-items: center; justify-content: center; font-weight: 800;
+    background: #fff; font-size: 0.95rem;
+  }
+  .step .body {
+    flex: 1; background: var(--panel); border: 2px solid var(--ink); border-radius: 10px;
+    padding: 12px 16px; box-shadow: 4px 4px 0 0 var(--step-shadow, #d8cdee);
+  }
+  .step .arrow-label {
+    font-size: 0.78rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.04em;
+    margin-bottom: 6px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap;
+  }
+  .badge {
+    display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: 0.72rem;
+    border: 2px solid var(--ink); font-weight: 700;
+  }
+  .arrow-glyph { color: var(--muted); font-weight: 400; }
+  .step .explain { font-size: 0.92rem; }
+  .step .explain code { background: #f1edf6; padding: 1px 5px; border-radius: 4px; font-size: 0.85em; }
+  .step.internal .body { background: #fbfaf8; }
+  .step.internal .num { background: #f1edf6; }
+
+  .insight {
+    margin-top: 22px; padding: 14px 18px; border: 2px dashed var(--ink); border-radius: 10px;
+    background: #fff8e8; font-size: 0.92rem;
+  }
+  .insight strong { display: block; margin-bottom: 4px; }
+
+  .check-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; margin: 20px 0 28px; }
+  .check-item {
+    border: 2px solid var(--ink); border-radius: 10px; padding: 12px 14px;
+    background: var(--panel); box-shadow: 4px 4px 0 0 var(--db);
+  }
+  .check-item.missing { box-shadow: 4px 4px 0 0 #e3b8b8; border-style: dashed; }
+  .check-item .tag { font-size: 0.7rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.05em; color: #2f8f4e; }
+  .check-item.missing .tag { color: #b3433f; }
+  .check-item h4 { margin: 4px 0 6px; font-size: 0.95rem; }
+  .check-item p { margin: 0; font-size: 0.85rem; color: var(--muted); }
+
+  .guardrail-note {
+    font-size: 0.85rem; color: var(--muted); background: #fbfaf8; border: 1px solid #ddd;
+    border-radius: 8px; padding: 10px 14px; margin: 0 0 28px;
+  }
+
+  .gap-group { margin-bottom: 26px; }
+  .gap-group h3 { font-size: 1rem; margin-bottom: 10px; }
+  .gap-card {
+    border: 2px solid var(--ink); border-radius: 10px; padding: 10px 14px;
+    background: var(--panel); margin-bottom: 10px; box-shadow: 3px 3px 0 0 #e8e2f4; font-size: 0.9rem;
+  }
+  .gap-card strong { display: block; margin-bottom: 3px; }
+  .gap-answer {
+    margin-top: 8px; padding: 8px 10px; border-left: 3px solid var(--db);
+    background: #f3fbf5; font-size: 0.88rem;
+  }
+  .gap-answer strong { color: #1f7a3f; }
+
+  footer { margin-top: 50px; font-size: 0.8rem; color: var(--muted); border-top: 1px solid #ddd; padding-top: 16px; }
+
+  /* ===== Glossary tooltips ===== */
+  .term {
+    border-bottom: 2px dotted var(--ink);
+    cursor: help;
+    font-weight: 600;
+  }
+  .term:focus { outline: 2px solid var(--ink); outline-offset: 2px; border-radius: 2px; }
+  .term code { font-weight: 600; }
+
+  #floating-tip {
+    position: fixed;
+    max-width: 320px;
+    background: var(--ink);
+    color: #fff;
+    font-size: 0.82rem;
+    line-height: 1.45;
+    padding: 10px 12px;
+    border-radius: 8px;
+    box-shadow: 0 8px 20px rgba(0,0,0,0.28);
+    z-index: 1000;
+    opacity: 0;
+    transform: translateY(4px);
+    pointer-events: none;
+    transition: opacity 0.12s ease, transform 0.12s ease;
+  }
+  #floating-tip.visible { opacity: 1; transform: translateY(0); }
+  #floating-tip::after {
+    content: "";
+    position: absolute;
+    bottom: -6px;
+    left: var(--arrow-left, 20px);
+    width: 12px; height: 12px;
+    background: var(--ink);
+    transform: rotate(45deg);
+  }
+  #floating-tip.below::after { bottom: auto; top: -6px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <h1>Study-Hub — Architecture Walkthrough, Arrow by Arrow</h1>
+    <p class="lede">Three real request flows through the running app, broken down one network hop / one internal step at a time. This is the deep-dive companion to the README — read that first for the why, read this for exactly what happens, in order, when a button is clicked.</p>
+    <div class="doclinks">
+      <a href="./README.md">&larr; README (concise + tradeoffs)</a>
+      <a href="./index.html">Full product spec &rarr;</a>
+    </div>
+  </header>
+
+  <nav class="toc">
+    <h2>Three traces</h2>
+    <ol>
+      <li><a href="#trace-a">Signing in and loading your data</a></li>
+      <li><a href="#trace-b">Starting a study session (realtime presence)</a></li>
+      <li><a href="#trace-c">Adding a friend</a></li>
+      <li><a href="#trace-d">What's not built yet, and open questions</a></li>
+    </ol>
+  </nav>
+
+  <!-- ============================================================= -->
+  <section class="trace" id="trace-a">
+    <h2>A. Signing in and loading your data</h2>
+    <p class="summary">A browser authenticates with Clerk, then uses the resulting token to ask Supabase for rows — and Supabase decides what to hand back without ever being told who the user is by the client itself.</p>
+
+    <div class="swimlanes">
+      <div class="lane" style="background:var(--ui)"><span class="term" data-term="browser">Browser</span></div>
+      <div class="lane" style="background:var(--auth)"><span class="term" data-term="clerk">Clerk</span></div>
+      <div class="lane" style="background:var(--db)"><span class="term" data-term="supabase">Supabase</span> (<span class="term" data-term="postgrest">PostgREST</span> + Postgres)</div>
+    </div>
+
+    <div class="steps">
+      <div class="step">
+        <div class="num">1</div>
+        <div class="body" style="--step-shadow:var(--auth)">
+          <div class="arrow-label"><span class="badge" style="background:var(--ui)">Browser</span><span class="arrow-glyph">&rarr;</span><span class="badge" style="background:var(--auth)">Clerk</span></div>
+          <div class="explain">The user submits username + password into Clerk's <code>&lt;SignIn/&gt;</code> component. This is a direct HTTPS request from the browser to Clerk's hosted auth API — it never touches any server this project wrote.</div>
+        </div>
+      </div>
+
+      <div class="step internal">
+        <div class="num">2</div>
+        <div class="body">
+          <div class="arrow-label"><span class="badge" style="background:var(--auth)">Clerk</span><span class="arrow-glyph">(internal)</span></div>
+          <div class="explain">Clerk verifies the credentials against its own user store and creates a persistent <span class="term" data-term="session">session</span>, stored as a long-lived, httpOnly cookie Clerk itself manages. This session is completely independent of Supabase — Supabase doesn't know it exists yet.</div>
+        </div>
+      </div>
+
+      <div class="step">
+        <div class="num">3</div>
+        <div class="body" style="--step-shadow:var(--ui)">
+          <div class="arrow-label"><span class="badge" style="background:var(--auth)">Clerk</span><span class="arrow-glyph">&rarr;</span><span class="badge" style="background:var(--ui)">Browser</span></div>
+          <div class="explain">Clerk's <span class="term" data-term="sdk">SDK</span> hands the browser a live <code>session</code> object whose <code>getToken()</code> method can mint a fresh, short-lived (~60s), asymmetrically-signed <span class="term" data-term="jwt">JWT</span> on demand. No <span class="term" data-term="jwt">JWT</span> exists yet at this point — just the capability to request one, cheaply, whenever it's needed.</div>
+        </div>
+      </div>
+
+      <div class="step internal">
+        <div class="num">4</div>
+        <div class="body">
+          <div class="arrow-label"><span class="badge" style="background:var(--ui)">Browser</span><span class="arrow-glyph">(internal, client code)</span></div>
+          <div class="explain"><code>useClerkSupabaseClient()</code> builds a Supabase client whose <code>accessToken</code> option is a <em>function</em>, not a stored string: <code>async accessToken() { return session?.getToken() }</code>. That means every single outgoing Supabase call fetches a brand-new token right before sending — nothing stale is ever reused.</div>
+        </div>
+      </div>
+
+      <div class="step">
+        <div class="num">5</div>
+        <div class="body" style="--step-shadow:var(--db)">
+          <div class="arrow-label"><span class="badge" style="background:var(--ui)">Browser</span><span class="arrow-glyph">&rarr;</span><span class="badge" style="background:var(--db)">Supabase / PostgREST</span></div>
+          <div class="explain"><code>supabase.from("profiles").select()</code> sends an HTTPS request to <code>/rest/v1/profiles</code> with header <code>Authorization: Bearer &lt;jwt&gt;</code>. <span class="term" data-term="postgrest">PostgREST</span> — the service that turns REST calls into SQL — receives it.</div>
+        </div>
+      </div>
+
+      <div class="step internal">
+        <div class="num">6</div>
+        <div class="body">
+          <div class="arrow-label"><span class="badge" style="background:var(--db)">PostgREST</span><span class="arrow-glyph">(internal)</span></div>
+          <div class="explain"><span class="term" data-term="postgrest">PostgREST</span> verifies the <span class="term" data-term="jwt">JWT</span>'s signature against Clerk's published public keys (<span class="term" data-term="jwks">JWKS</span>, cached) and checks <code>exp</code>/<code>iss</code>. No database call is needed for this step — signature verification is pure cryptography against a cached key.</div>
+        </div>
+      </div>
+
+      <div class="step internal">
+        <div class="num">7</div>
+        <div class="body">
+          <div class="arrow-label"><span class="badge" style="background:var(--db)">PostgREST &rarr; Postgres</span><span class="arrow-glyph">(internal)</span></div>
+          <div class="explain"><span class="term" data-term="postgrest">PostgREST</span> opens a <span class="term" data-term="transaction">transaction</span> and runs <code>SET LOCAL ROLE authenticated; SET LOCAL request.jwt.claims = '&lt;decoded claims&gt;'</code> — the verified identity is now visible inside this one transaction as a session-local Postgres variable.</div>
+        </div>
+      </div>
+
+      <div class="step internal">
+        <div class="num">8</div>
+        <div class="body">
+          <div class="arrow-label"><span class="badge" style="background:var(--db)">Postgres</span><span class="arrow-glyph">(internal — <span class="term" data-term="query_planner">query planner</span>)</span></div>
+          <div class="explain">The planner rewrites the query to fold in the <span class="term" data-term="rls">RLS</span> predicate: <code>id = auth.jwt()-&gt;&gt;'sub' OR exists(select 1 from friendships where ...)</code>. This isn't an app-level filter applied after the fact — it's baked into the executed query plan itself.</div>
+        </div>
+      </div>
+
+      <div class="step">
+        <div class="num">9</div>
+        <div class="body" style="--step-shadow:var(--ui)">
+          <div class="arrow-label"><span class="badge" style="background:var(--db)">Postgres</span><span class="arrow-glyph">&rarr;</span><span class="badge" style="background:var(--ui)">Browser</span></div>
+          <div class="explain">Only the rows the policy allowed are serialized to JSON and returned over the same HTTPS response. The <span class="term" data-term="transaction">transaction</span> commits, the pooled connection is released back to the <span class="term" data-term="connection_pool">pool</span> (Supavisor/pgbouncer) for the next request.</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="insight">
+      <strong>Key insight</strong>
+      The client never tells Supabase "I am user X and I'd like to see my friends." It only ever presents a signed token; Postgres itself re-derives who's allowed to see what, independently, on every single request. A bug in the React code cannot leak a row the policy disallows.
+    </div>
+  </section>
+
+  <!-- ============================================================= -->
+  <section class="trace" id="trace-b">
+    <h2>B. Starting a study session (realtime presence)</h2>
+    <p class="summary">One client publishes "I'm live, working on X" onto its own channel; a friend's already-open socket receives it instantly, with no request, no polling, and no page refresh on either side.</p>
+
+    <div class="swimlanes">
+      <div class="lane" style="background:var(--ui)">Me (<span class="term" data-term="browser">Browser</span>)</div>
+      <div class="lane" style="background:var(--rt)"><span class="term" data-term="supabase">Supabase</span> Realtime</div>
+      <div class="lane" style="background:var(--friend)">Friend (<span class="term" data-term="browser">Browser</span>)</div>
+    </div>
+
+    <div class="steps">
+      <div class="step">
+        <div class="num">1</div>
+        <div class="body" style="--step-shadow:var(--rt)">
+          <div class="arrow-label"><span class="badge" style="background:var(--ui)">Me</span><span class="arrow-glyph">&rarr;</span><span class="badge" style="background:var(--rt)">Realtime</span></div>
+          <div class="explain">On mount, the app opens (or reuses) one long-lived <span class="term" data-term="websocket">WebSocket</span> connection and sends a <span class="term" data-term="phoenix">Phoenix</span> "join" message for the topic <code>study:&lt;my_id&gt;</code> with <code>config: { private: true }</code>.</div>
+        </div>
+      </div>
+
+      <div class="step internal">
+        <div class="num">2</div>
+        <div class="body">
+          <div class="arrow-label"><span class="badge" style="background:var(--rt)">Realtime</span><span class="arrow-glyph">&rarr; Postgres (internal)</span></div>
+          <div class="explain">Because the channel is private, Realtime makes a live authorization check against the <span class="term" data-term="rls">RLS</span> policy on <code>realtime.messages</code> to confirm this caller's <span class="term" data-term="jwt">JWT</span> <code>sub</code> matches the topic owner — i.e., it really is their own topic.</div>
+        </div>
+      </div>
+
+      <div class="step">
+        <div class="num">3</div>
+        <div class="body" style="--step-shadow:var(--rt)">
+          <div class="arrow-label"><span class="badge" style="background:var(--ui)">Me</span><span class="arrow-glyph">&rarr;</span><span class="badge" style="background:var(--rt)">Realtime</span></div>
+          <div class="explain">Clicking "Start Session" calls <code>channel.track({ name, topic, started_at, duration_minutes })</code>. This is a message frame sent over the socket opened in step 1 — no new connection, no new handshake.</div>
+        </div>
+      </div>
+
+      <div class="step internal">
+        <div class="num">4</div>
+        <div class="body">
+          <div class="arrow-label"><span class="badge" style="background:var(--rt)">Realtime</span><span class="arrow-glyph">(internal)</span></div>
+          <div class="explain">Realtime re-checks the publish policy ("publish presence only on own topic"), then updates its in-memory presence state for <code>study:&lt;my_id&gt;</code> and computes a diff against the previous state — join/leave semantics, <span class="term" data-term="phoenix_presence">Phoenix Presence</span> style.</div>
+        </div>
+      </div>
+
+      <div class="step">
+        <div class="num">5</div>
+        <div class="body" style="--step-shadow:var(--friend)">
+          <div class="arrow-label"><span class="badge" style="background:var(--rt)">Realtime</span><span class="arrow-glyph">&rarr;</span><span class="badge" style="background:var(--friend)">Friend</span></div>
+          <div class="explain">Realtime pushes a <code>sync</code> event to every socket currently subscribed to <code>study:&lt;my_id&gt;</code> — a server-initiated push over the friend's already-open connection. The friend's browser requested nothing; the frame just arrives.</div>
+        </div>
+      </div>
+
+      <div class="step internal">
+        <div class="num">6</div>
+        <div class="body">
+          <div class="arrow-label"><span class="badge" style="background:var(--friend)">Friend</span><span class="arrow-glyph">(internal, client code)</span></div>
+          <div class="explain">The <code>channel.on("presence", {event:"sync"})</code> handler fires, calls <code>channel.presenceState()</code> to read the full current state for the topic, and runs <code>pickCurrentMeta()</code> to resolve which entry is the live one (guards against duplicate entries after a reconnect).</div>
+        </div>
+      </div>
+
+      <div class="step internal">
+        <div class="num">7</div>
+        <div class="body">
+          <div class="arrow-label"><span class="badge" style="background:var(--friend)">Friend</span><span class="arrow-glyph">(internal, React)</span></div>
+          <div class="explain"><code>setPresenceById</code> updates state; React re-renders the friend list, flipping the dot to green and showing the topic. Purely client-side — zero additional network calls past step 5.</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="insight">
+      <strong>Key insight</strong>
+      "Realtime" still depends on Postgres being up and fast (step 2 is a live round-trip to the database to authorize the channel). It feels independent of the database, but it isn't.
+    </div>
+  </section>
+
+  <!-- ============================================================= -->
+  <section class="trace" id="trace-c">
+    <h2>C. Adding a friend</h2>
+    <p class="summary">One <span class="term" data-term="rpc">RPC</span> call writes two rows atomically, and the other person's client finds out without refreshing — through a completely different delivery mechanism than trace B.</p>
+
+    <div class="swimlanes">
+      <div class="lane" style="background:var(--ui)">Me (<span class="term" data-term="browser">Browser</span>)</div>
+      <div class="lane" style="background:var(--db)"><span class="term" data-term="supabase">Supabase</span> Postgres</div>
+      <div class="lane" style="background:var(--friend)">Friend (<span class="term" data-term="browser">Browser</span>)</div>
+    </div>
+
+    <div class="steps">
+      <div class="step">
+        <div class="num">1</div>
+        <div class="body" style="--step-shadow:var(--db)">
+          <div class="arrow-label"><span class="badge" style="background:var(--ui)">Me</span><span class="arrow-glyph">&rarr;</span><span class="badge" style="background:var(--db)">Postgres</span></div>
+          <div class="explain"><code>supabase.rpc("add_friend", {friend_username})</code> sends <code>POST /rest/v1/rpc/add_friend</code> through <span class="term" data-term="postgrest">PostgREST</span>, with the same <span class="term" data-term="jwt">JWT</span> Bearer auth as trace A.</div>
+        </div>
+      </div>
+
+      <div class="step internal">
+        <div class="num">2</div>
+        <div class="body">
+          <div class="arrow-label"><span class="badge" style="background:var(--db)">Postgres</span><span class="arrow-glyph">(internal)</span></div>
+          <div class="explain">Because <code>add_friend</code> is <span class="term" data-term="security_definer"><code>security definer</code></span>, Postgres switches the executing role to the function's <em>owner</em> for the duration of the call — the caller's own (more limited) grants don't apply inside the function body.</div>
+        </div>
+      </div>
+
+      <div class="step internal">
+        <div class="num">3</div>
+        <div class="body">
+          <div class="arrow-label"><span class="badge" style="background:var(--db)">Postgres</span><span class="arrow-glyph">(inside the function)</span></div>
+          <div class="explain"><code>select id into friend_id from profiles where username = friend_username</code> looks up the target account.</div>
+        </div>
+      </div>
+
+      <div class="step internal">
+        <div class="num">4</div>
+        <div class="body">
+          <div class="arrow-label"><span class="badge" style="background:var(--db)">Postgres</span><span class="arrow-glyph">(inside the function)</span></div>
+          <div class="explain">Two inserts run back to back inside the same implicit <span class="term" data-term="transaction">transaction</span>: <code>(me &rarr; friend)</code>, then <code>(friend &rarr; me)</code>.</div>
+        </div>
+      </div>
+
+      <div class="step internal">
+        <div class="num">5</div>
+        <div class="body">
+          <div class="arrow-label"><span class="badge" style="background:var(--db)">Postgres</span><span class="arrow-glyph">(internal — commit)</span></div>
+          <div class="explain">The <span class="term" data-term="transaction">transaction</span> commits: both rows are written durably and recorded in the write-ahead log (<span class="term" data-term="wal">WAL</span>) together, or — if either insert had failed — neither is kept.</div>
+        </div>
+      </div>
+
+      <div class="step">
+        <div class="num">6</div>
+        <div class="body" style="--step-shadow:var(--ui)">
+          <div class="arrow-label"><span class="badge" style="background:var(--db)">Postgres</span><span class="arrow-glyph">&rarr;</span><span class="badge" style="background:var(--ui)">Me</span></div>
+          <div class="explain">Success is returned over the same HTTP response opened in step 1. From my browser's point of view, the operation is already finished here.</div>
+        </div>
+      </div>
+
+      <div class="step internal">
+        <div class="num">7</div>
+        <div class="body">
+          <div class="arrow-label"><span class="badge" style="background:var(--rt)">Realtime</span><span class="arrow-glyph">(internal, async — not triggered by step 1&ndash;6 directly)</span></div>
+          <div class="explain">Because <code>friendships</code> is in the <code>supabase_realtime</code> <span class="term" data-term="publication">publication</span>, Realtime's <span class="term" data-term="logical_replication">logical-replication</span> subscriber independently reads the newly committed <span class="term" data-term="wal">WAL</span> entry for the <code>(friend &rarr; me)</code> row and decodes it into a change event. This happens on its own timeline, decoupled from the HTTP request/response in steps 1–6.</div>
+        </div>
+      </div>
+
+      <div class="step internal">
+        <div class="num">8</div>
+        <div class="body">
+          <div class="arrow-label"><span class="badge" style="background:var(--rt)">Realtime</span><span class="arrow-glyph">(internal)</span></div>
+          <div class="explain">Realtime evaluates that event against the <span class="term" data-term="rls">RLS</span> policy "users can read their own friendships" — <em>as the friend's identity</em>, since the row's <code>user_id</code> is the friend's id. It passes for them specifically, not for me.</div>
+        </div>
+      </div>
+
+      <div class="step">
+        <div class="num">9</div>
+        <div class="body" style="--step-shadow:var(--friend)">
+          <div class="arrow-label"><span class="badge" style="background:var(--rt)">Realtime</span><span class="arrow-glyph">&rarr;</span><span class="badge" style="background:var(--friend)">Friend</span></div>
+          <div class="explain">Realtime delivers a <code>postgres_changes</code> <code>INSERT</code> event over the friend's open <code>friendships-changes:&lt;friend_id&gt;</code> subscription.</div>
+        </div>
+      </div>
+
+      <div class="step internal">
+        <div class="num">10</div>
+        <div class="body">
+          <div class="arrow-label"><span class="badge" style="background:var(--friend)">Friend</span><span class="arrow-glyph">(internal, client code)</span></div>
+          <div class="explain">The <code>.on("postgres_changes", {event:"INSERT"})</code> handler updates <code>friendIds</code>, which triggers a new effect that opens a presence channel for the new friend and fetches their username — all without the friend refreshing anything.</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="insight">
+      <strong>Key insight</strong>
+      Steps 1&ndash;6 and steps 7&ndash;10 are two different delivery paths racing independently: a synchronous HTTP round trip for me, and an asynchronous WAL-replication push for my friend. They usually land within milliseconds of each other, but nothing guarantees ordering between "I get my success response" and "my friend's UI updates."
+    </div>
+  </section>
+
+  <!-- ============================================================= -->
+  <section class="trace" id="trace-d">
+    <h2>D. What's not built yet, and open questions</h2>
+    <p class="summary">The course's Systems rubric names four things to go deep on. Three of them are real and working above — this section is the honest accounting of the fourth, plus the smaller gaps a code reviewer would flag.</p>
+
+    <div class="check-grid">
+      <div class="check-item">
+        <div class="tag">&check; Done</div>
+        <h4>Data model</h4>
+        <p><span class="term" data-term="rls">profiles</span> + friendships, RLS-first, atomic mutual writes (trace C).</p>
+      </div>
+      <div class="check-item">
+        <div class="tag">&check; Done</div>
+        <h4>Real-time updates</h4>
+        <p>Presence for live status (trace B), Postgres Changes for live friend-list updates (trace C).</p>
+      </div>
+      <div class="check-item">
+        <div class="tag">&check; Done</div>
+        <h4>Services it connects to</h4>
+        <p>A token minted by Clerk is independently verified by Supabase on every request — not just "both turned on" (trace A).</p>
+      </div>
+      <div class="check-item">
+        <div class="tag">&check; Done</div>
+        <h4>Background work</h4>
+        <p>A daily <code>pg_cron</code> job force-closes stale sessions, computes streaks, and now also computes each user's longest <em>continuous</em> session (summed across task segments sharing a <code>session_group_id</code>, not just the longest single segment). The live check-in state turned out not to need a schedule at all — see the resolved question below.</p>
+      </div>
+    </div>
+
+    <div class="guardrail-note">
+      <code>index.html</code>'s written guardrails for scheduled work — narrow <code>WHERE</code> clauses, no full-table fetch-to-diff, match the interval to how fast the data actually changes, watch usage on day one — were followed directly in the job that got built: the force-close sweep rides a partial index scoped to active sessions only, the streak query is backed by a <code>(user_id, started_at)</code> composite index so its cost never grows with accumulated history, and the whole thing runs once a day. They exist because an unrelated course project burned through a Supabase account's entire egress quota with a cron job that re-read whole tables every run.
+    </div>
+
+    <div class="gap-group">
+      <h3>Open design questions (worth answering before building the background worker)</h3>
+      <div class="gap-card">
+        <strong>Where does the check-in job actually read from?</strong>
+        Presence state currently lives only in Supabase Realtime's in-memory server state — it's never written to Postgres. But the guardrails above assume a query like <code>WHERE status = 'active' AND started_at &lt; now() - interval '30 minutes'</code>, which only works against a table. There is no <code>sessions</code> table at all (the original roadmap mentioned one; it was never built). Either presence needs to start writing through to Postgres on every <code>track()</code> call, or the check-in job needs an entirely different way to see session state.
+        <div class="gap-answer"><strong>Answer (resolved):</strong> the <code>sessions</code> table now exists. Each row carries <code>last_checkin_at</code>, set by the client whenever a session starts or a check-in prompt is answered. The daily job reads only that column — never Presence. Presence separately carries its own ephemeral copy of the same value for live client-side rendering; both are written together by the same user action, but nothing ever needs to reconcile them against each other since no single consumer reads both.</div>
+      </div>
+      <div class="gap-card">
+        <strong>Multi-tab / multi-device presence</strong>
+        One Clerk user currently maps to exactly one presence key (<code>user.id</code>) per channel. If the same account is open on a phone and a laptop at once, does the second <code>track()</code> silently overwrite the first, and is that the intended behavior?
+        <div class="gap-answer"><strong>Answer (resolved, for the bugs that actually mattered):</strong> a <code>sessions_one_active_per_user</code> unique constraint prevents a second tab from creating a simultaneous active row. <code>handleStop</code>/<code>handleCheckIn</code> now resolve the session id on demand from the database instead of only trusting a local ref, so acting from the "wrong" tab no longer silently no-ops. A Postgres Changes listener on each user's own sessions also clears a tab's Presence the moment its session is closed elsewhere — and now also reacts to a session <em>starting</em>, mirroring the topic onto every open tab's own meta, so closing whichever tab started it doesn't remove the live status for a second tab still showing it (Presence metas belong to the specific connection that tracked them, not the account as a whole). Deliberately <em>not</em> solved: each tab still runs its own independent Presence connection rather than true tab-leader election — see README §4 for why.</div>
+      </div>
+      <div class="gap-card">
+        <strong>The reconnect grace window (v2)</strong>
+        Presence's <code>sync</code>/leave events are immediate — there's no native "briefly disconnected" state. The v2 spec wants a 1–2 minute grace window before a drop counts as a real disconnect. That intermediate state has to be built on top of Presence, not read directly from it.
+        <div class="gap-answer"><strong>Answer (resolved — dropped):</strong> turned out not to be needed. The check-in window itself (minimum 5 minutes, realistically 30+ in normal use) already comfortably absorbs a brief connectivity blip without approaching the timeout threshold — a separate "reconnecting" state would have added complexity without communicating anything the simpler green/red model doesn't already cover.</div>
+      </div>
+      <div class="gap-card">
+        <strong>Friend-request consent</strong>
+        Mutual add with no accept step was a deliberate v1 simplification. Is that still the right call for v2, or does carrying more personal info in a session (what you're studying, how long) change that calculus?
+      </div>
+      <div class="gap-card">
+        <strong>Arena scope (if built)</strong>
+        Does the lobby show only currently-live friends (free — it's just today's presence set, rendered differently), or everyone on the friend list regardless of status (idle friends standing around doing nothing)? The latter needs a new "offline but visible" avatar state that doesn't exist today.
+      </div>
+      <div class="gap-card">
+        <strong>Arena + multi-tab</strong>
+        The multi-tab question above gets visually sharper once it means two open tabs could fight over controlling the <em>same visible avatar</em> on screen, not just a silent backend overwrite.
+      </div>
+    </div>
+
+    <div class="gap-group">
+      <h3>Arena design choices (proposed, not yet built — see <code>index.html</code> for the full feature notes)</h3>
+      <div class="gap-card">
+        <strong>Fixed camera + drop shadows + y-sorting, not a real isometric/3D engine</strong>
+        Matches how the actual reference games (Among Us, Overcooked) fake depth cheaply. Tradeoff: visually simpler than true isometric rendering, no camera rotation/zoom.
+      </div>
+      <div class="gap-card">
+        <strong>Click-to-move target broadcast, not continuous WASD steering</strong>
+        One <span class="term" data-term="websocket">Broadcast</span> event per click instead of 10–20/sec — far less realtime bandwidth, matches the reference mechanic. Tradeoff: movement reads as "walk to a spot," not fluid free-roam control.
+      </div>
+      <div class="gap-card">
+        <strong>Autonomous idle behavior computed entirely client-side, no scheduled job</strong>
+        Matches the existing authority model — you decide your own avatar's state, same as Presence. Tradeoff: stops the instant the tab closes (no persistent world), and doesn't by itself fill the background-work gap above.
+      </div>
+      <div class="gap-card">
+        <strong>One personal lobby per viewer, not one shared room</strong>
+        Reuses 100% of existing friend-scoped Presence authorization — zero new tables, zero new RLS. Tradeoff: two friends' "rooms" can have different occupants and different layouts, which needs explaining in the UI.
+      </div>
+      <div class="gap-card">
+        <strong>Directed gestures as identity-keyed events, not screen coordinates</strong>
+        Each viewer's lobby layout is computed independently (different occupant counts) — there's no shared coordinate space to transmit a position through. Tradeoff: every gesture-rendering client needs explicit fallback logic for "target isn't present in my view."
+      </div>
+    </div>
+
+    <div class="gap-group">
+      <h3>Additional holes (not design decisions — just gaps a reviewer would probe)</h3>
+
+      <h4 style="margin-bottom:8px;">Security</h4>
+      <div class="gap-card">
+        <strong>Username enumeration</strong>
+        <code>add_friend</code> returns a distinguishable error ("no user with that username") on a miss versus silent success on a hit — that asymmetry lets anyone probe which usernames exist. Make both paths indistinguishable, or rate-limit the function.
+      </div>
+      <div class="gap-card">
+        <strong>No rate limiting on <code>add_friend</code> / <code>remove_friend</code></strong>
+        Nothing stops looping over a wordlist of usernames against the RPC. <span class="term" data-term="security_definer">security definer</span> functions are already an elevated attack surface — pairing that with zero throttling is worth closing.
+      </div>
+      <div class="gap-card">
+        <strong>Widened clock-skew tolerance</strong>
+        <code>proxy.ts</code> widens Clerk's token-expiry tolerance to 5 minutes as a dev-machine workaround. That also widens the window an expired/replayed token is accepted — decide explicitly whether that ships to production.
+      </div>
+      <div class="gap-card">
+        <strong>Username case sensitivity</strong>
+        Postgres <code>unique</code> is case-sensitive by default, so "Alice" and "alice" can both be registered — probably not what a "search for your friend's username" flow intends.
+      </div>
+
+      <h4 style="margin:18px 0 8px;">Data &amp; schema</h4>
+      <div class="gap-card">
+        <strong>No migration history</strong>
+        <code>schema.sql</code> is a single script meant to be pasted into the SQL editor once — no record of how the schema evolved, no reproducible way to stand up a fresh environment, no rollback path. Worth moving to versioned <code>supabase migration</code> files before the next schema change.
+      </div>
+      <div class="gap-card">
+        <strong>No cleanup on account deletion</strong>
+        If a Clerk account is deleted, nothing removes or flags the matching <code>profiles</code> row — it becomes an orphaned record, with <code>friendships</code> rows still pointing at an identity that no longer exists anywhere else.
+      </div>
+
+      <h4 style="margin:18px 0 8px;">Scaling &amp; reliability</h4>
+      <div class="gap-card">
+        <strong>One WebSocket channel per friend, plus one for yourself (N+1)</strong>
+        Fine at classroom scale, but it doesn't stay flat as a friend list grows — a single shared "my friends' presence" channel would scale differently (and need a different authorization model than the current per-topic policy).
+      </div>
+      <div class="gap-card">
+        <strong>No visible reconnect/backoff policy</strong>
+        The UI surfaces the raw subscribe status string, but there's no explicit exponential-backoff/retry ceiling or user-facing "reconnecting" affordance beyond library defaults — directly relevant to the v2 "reconnecting" state above.
+      </div>
+
+      <h4 style="margin:18px 0 8px;">Operations</h4>
+      <div class="gap-card">
+        <strong>No tests of the RLS policies themselves</strong>
+        Verification so far has been manual (testing many users by hand). A future schema or policy edit has nothing automated to catch a silently-opened hole. Postgres has <code>pgTAP</code> specifically for testing RLS policies.
+      </div>
+      <div class="gap-card">
+        <strong>No observability</strong>
+        No logging or metrics if <code>add_friend</code> starts failing, no client-side error tracking. For a project graded on systems depth, "how would you know if this broke in production, quietly, right now" is a fair question to have an answer for.
+      </div>
+
+      <h4 style="margin:18px 0 8px;">Multi-tab mirroring</h4>
+      <div class="gap-card">
+        <strong>A narrow, self-correcting timing quirk on the originating tab</strong>
+        The tab that starts a session can, in a brief window, receive its own <code>INSERT</code> event back via Postgres Changes before its own <code>handleStart</code> call finishes setting <code>currentSessionIdRef</code> — the guard meant to skip re-tracking in that case doesn't catch it yet, so the listener briefly tracks the session with <code>duration_minutes: null</code> instead of whatever timer the user set, moments before <code>handleStart</code>'s own <code>track()</code> call overwrites it correctly. No database write is involved — the listener only ever calls <code>channel.track()</code> — so this never persists bad data; worst case is a sub-second flicker of the countdown display on the tab that started the session. Accepted as-is.
+      </div>
+
+      <h4 style="margin:18px 0 8px;">Arena &amp; gestures (if built)</h4>
+      <div class="gap-card">
+        <strong>Directed-gesture payloads leak the target's identity past the UI, not just to it</strong>
+        The plan is for a client to render a directed wave as generic/undirected when it can't see the target (e.g. Dave is friends with you but not with Alice, and you wave at Alice) — but Realtime Authorization only gates whether a client can read a channel at all (friends-only), not which fields inside a message it's allowed to see. Dave genuinely receives the full payload, including <code>target: alice's_user_id</code> — the graceful degradation is a polite client-side rendering choice, not a server-enforced guarantee. A technically curious friend could read the raw event and learn who you waved at. Worth accepting as a documented limitation, or routing directed-gesture identity through a more narrowly-scoped channel.
+      </div>
+      <div class="gap-card">
+        <strong>No server-side validation of click-to-move targets</strong>
+        Nothing stops a client broadcasting a bogus or out-of-bounds target. The bounded, small-room design limits the damage (a stray teleport is a visual glitch, not an exploit), but it's still unvalidated client-trusted input.
+      </div>
+      <div class="gap-card">
+        <strong>No rate limiting on poke/wave broadcasts</strong>
+        Same abuse-surface class already flagged for <code>add_friend</code>, not yet revisited for a second feature sharing the pattern.
+      </div>
+    </div>
+  </section>
+
+  <footer>
+    Part of the Study-Hub docs. See <a href="./README.md">README.md</a> for the concise architecture overview and decision tradeoffs, and <a href="./index.html">index.html</a> for the full product spec and roadmap.
+  </footer>
+
+</div>
+
+<script>
+(function () {
+  var GLOSSARY = {
+    sdk: "Software Development Kit — a vendor-provided library (here, Clerk's React SDK) that wraps their API in ready-made functions and components, so you don't hand-craft raw HTTP calls yourself.",
+    jwt: "JSON Web Token — a compact, signed credential: three base64url segments (header.payload.signature). Anyone can read the payload, but only someone holding the matching private key could have produced a valid signature, so a receiver can trust its claims without calling back to the issuer.",
+    jwks: "JSON Web Key Set — a small JSON document an identity provider publishes at a public URL, listing the public keys needed to verify its JWTs. Supabase fetches Clerk's JWKS once and caches it, instead of needing a shared secret.",
+    session: "A span of continued identity between a client and a server. This is Clerk's concept here: a long-lived login (stored as a cookie), from which short-lived JWTs get minted on demand. Not the same thing as a Postgres transaction, which is a different, much shorter-lived unit.",
+    transaction: "A group of database operations Postgres guarantees run as a single all-or-nothing unit (the “atomicity” in ACID). If anything inside fails, everything in it is rolled back — no partial state is ever left behind.",
+    websocket: "A protocol that upgrades one HTTP connection into a persistent, full-duplex pipe — both sides can push messages at any time over the same open connection, instead of the client always having to initiate a fresh request.",
+    phoenix: "The real-time web framework (Elixir/Erlang) that Supabase Realtime runs on — built to hold huge numbers of cheap, long-lived, concurrent connections at once.",
+    phoenix_presence: "Phoenix's library for tracking who's connected to a topic. It behaves like a CRDT: each node merges join/leave diffs instead of trusting one central table — which is why a client can briefly see duplicate entries around a reconnect.",
+    rls: "Row-Level Security — Postgres policies that restrict which rows a query can see or write, enforced inside the database engine as part of the query plan itself, not as an after-the-fact filter in application code.",
+    postgrest: "The service that auto-generates a REST API directly from a Postgres schema. Every supabase.from(...) call in this app is really an HTTP request to PostgREST, which translates it into SQL.",
+    wal: "Write-Ahead Log — Postgres's durability mechanism: every change is recorded here before being applied, so committed data survives a crash. Logical replication (what powers Realtime's Postgres Changes) works by reading this log.",
+    security_definer: "A Postgres function attribute meaning the function runs with its owner's privileges, not the caller's — similar to a Unix setuid binary. It's the only way to let a user with no direct table grants still trigger a carefully-controlled write.",
+    rpc: "Remote Procedure Call — invoking a function as if it were local, while the actual execution happens elsewhere (here, a Postgres function running on Supabase's server).",
+    query_planner: "The part of Postgres that decides how to actually execute a SQL query — which indexes to use, what join order to pick, and, relevantly here, where to fold in any RLS predicates before running it.",
+    connection_pool: "A fixed set of reusable, already-open database connections. Opening a raw Postgres connection is relatively expensive, so a pooler (Supavisor/pgbouncer) hands one out per request and reclaims it when done, instead of opening a fresh one every time.",
+    logical_replication: "A Postgres feature that streams a readable, row-level feed of committed changes to subscribers, decoded from the write-ahead log — what Supabase Realtime's Postgres Changes feature is built on.",
+    publication: "A named group of tables a Postgres database is willing to stream changes from via logical replication. A table has to be explicitly added to one before any subscriber can receive its changes.",
+    browser: "What it is: the actual web browser running this app's code. What it does: executes the React/Next.js client components, holds the one long-lived WebSocket connection to Supabase Realtime open for the whole session, and never stores a password or database credential itself. How it's used here: Clerk's SDK and the Supabase client both live and run entirely inside it — 'Me' and 'Friend' in these diagrams are just this same browser code running independently on two different people's machines.",
+    clerk: "What it is: a third-party, hosted identity platform (auth-as-a-service). What it does: owns sign-up, sign-in, password storage, and session management, so this project's own code never touches a raw password. How it's used here: configured for username/password only (no email on file — see the README), and its only job besides authenticating the user is minting short-lived JWTs on demand so the browser can prove its identity to Supabase.",
+    supabase: "What it is: a hosted backend platform built on Postgres. What it does: bundles several separate services — PostgREST (auto-generates a REST API from the schema), Realtime (WebSocket-based Presence + Postgres Changes), and Postgres itself. How it's used here: backs the `profiles`/`friendships` tables, enforces row-level security, runs the `add_friend`/`remove_friend` functions, and pushes live updates — but notably NOT Supabase's own Auth product, which Clerk replaces entirely."
+  };
+
+  var tip = document.createElement('div');
+  tip.id = 'floating-tip';
+  document.body.appendChild(tip);
+  var activeEl = null;
+
+  function showTip(el) {
+    var text = GLOSSARY[el.getAttribute('data-term')];
+    if (!text) return;
+    activeEl = el;
+    tip.textContent = text;
+    tip.style.visibility = 'hidden';
+    tip.style.left = '0px';
+    tip.style.top = '0px';
+    tip.classList.add('visible');
+
+    var rect = el.getBoundingClientRect();
+    var tipRect = tip.getBoundingClientRect();
+
+    var left = rect.left + rect.width / 2 - tipRect.width / 2;
+    left = Math.max(8, Math.min(left, window.innerWidth - tipRect.width - 8));
+
+    var below = false;
+    var top = rect.top - tipRect.height - 12;
+    if (top < 8) { top = rect.bottom + 12; below = true; }
+
+    var arrowLeft = rect.left + rect.width / 2 - left - 6;
+    arrowLeft = Math.max(10, Math.min(arrowLeft, tipRect.width - 22));
+
+    tip.style.left = left + 'px';
+    tip.style.top = top + 'px';
+    tip.style.setProperty('--arrow-left', arrowLeft + 'px');
+    tip.classList.toggle('below', below);
+    tip.style.visibility = 'visible';
+  }
+
+  function hideTip() {
+    tip.classList.remove('visible');
+    activeEl = null;
+  }
+
+  document.querySelectorAll('.term').forEach(function (el) {
+    el.setAttribute('tabindex', '0');
+    el.addEventListener('mouseenter', function () { showTip(el); });
+    el.addEventListener('mouseleave', hideTip);
+    el.addEventListener('focus', function () { showTip(el); });
+    el.addEventListener('blur', hideTip);
+    el.addEventListener('click', function (e) {
+      e.stopPropagation();
+      if (activeEl === el) { hideTip(); } else { showTip(el); }
+    });
+  });
+
+  document.addEventListener('click', hideTip);
+  window.addEventListener('scroll', hideTip, true);
+  window.addEventListener('resize', hideTip);
+})();
+</script>
+</body>
+</html>
